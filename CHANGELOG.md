@@ -2,6 +2,10 @@
 
 `git log` stays the source of truth; this file is the readable summary.
 
+## v0.27.4 — 2026-12-01
+
+- Migration `0019_wiiu_3ds_leaderboard_metrics.sql` (`openpak/prds#70`): define `leaderboard_new_best.<title>` for the 19 Wii U / 3DS NEX titles backed by core leaderboards (`NEX_CORE_STORAGE=rankings`), so new personal best events from `leaderboards` are no longer rejected as unknown metrics.
+
 ## v0.27.3 — 2026-11-09
 
 - Card #170: when the core's play total for a title falls (it dropped time it once reported, e.g. a running session that expired unclosed), the cursor's `counted_seconds` is pulled down to the new total. Points already paid stay paid; the cursor just never claims more seconds than the core's history holds (dedup-check: a cache never leads the core).
