@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Rewards: pure Go (CGO off), static binary, no shell, non-root. Migrations are embedded in
 # the binary; reward assets live on the /data volume.
-ARG GO_IMAGE=docker.io/library/golang:1.26-bookworm
+ARG GO_IMAGE=docker.io/library/golang:1.27.5-bookworm
 FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS build
 ARG TARGETOS TARGETARCH
 ENV GOFLAGS=-buildvcs=false
