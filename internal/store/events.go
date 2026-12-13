@@ -78,13 +78,14 @@ func (s *Store) MyMetrics(ctx context.Context, acct string) (map[string]int64, e
 // Event is one server-to-server observation. EventID is the dedupe key and must be stable for
 // the same real-world occurrence (a retry resends the same id).
 type Event struct {
-	EventID    string
-	Source     string
-	AccountID  string
-	Metric     string
-	Delta      int
-	Keys       []string
-	OccurredAt time.Time
+	FairPlayHold bool
+	EventID      string
+	Source       string
+	AccountID    string
+	Metric       string
+	Delta        int
+	Keys         []string
+	OccurredAt   time.Time
 }
 
 // EventResult statuses.
@@ -182,7 +183,7 @@ func (s *Store) Ingest(ctx context.Context, ev Event, friends map[string]bool) (
 		if err := tx.QueryRow(ctx, `SELECT COALESCE((SELECT counted FROM metric_daily WHERE account_id=$1 AND metric=$2 AND day=$3),0)`, ev.AccountID, ev.Metric, day).Scan(&today); err != nil {
 			return err
 		}
-		if today >= m.DailyCap {
+		if ev.FairPlayHold || today >= m.DailyCap {
 			status = EvHeld
 			if err := ins("held"); err != nil {
 				return err
@@ -192,8 +193,12 @@ func (s *Store) Ingest(ctx context.Context, ev Event, friends map[string]bool) (
 				return err
 			}
 			d, _ := json.Marshal(map[string]any{"metric": ev.Metric, "day": day, "daily_cap": m.DailyCap, "counted_today": today, "held": held})
+			reason := "metric-cap:" + ev.Metric
+			if ev.FairPlayHold {
+				reason = "fair-play:" + ev.Metric
+			}
 			_, err := tx.Exec(ctx, `INSERT INTO flags (account_id, reason, detail) VALUES ($1,$2,$3::jsonb) ON CONFLICT (account_id, reason) WHERE resolved_at IS NULL DO UPDATE SET detail = EXCLUDED.detail`,
-				ev.AccountID, "metric-cap:"+ev.Metric, string(d))
+				ev.AccountID, reason, string(d))
 			return err
 		}
 		if err := ins("counted"); err != nil {

@@ -424,3 +424,18 @@ func TestSwitchTitlesHaveLeaderboardMetrics(t *testing.T) {
 		t.Fatalf("leaderboard_new_best metrics: %d %v", n, err)
 	}
 }
+
+func TestFairPlayHold(t *testing.T) {
+	s, _ := newStore(t)
+	e := ev("fp1", "kart_sessions.mk8dx", alice)
+	e.FairPlayHold = true
+	for _, want := range []string{EvHeld, EvDuplicate} {
+		got, err := s.Ingest(context.Background(), e, nil)
+		if err != nil || got != want {
+			t.Fatal(got, err)
+		}
+	}
+	if n := count(t, s, alice, e.Metric); n != 0 {
+		t.Fatal(n)
+	}
+}

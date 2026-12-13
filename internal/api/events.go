@@ -3,6 +3,7 @@ package api
 import (
 	"crypto/subtle"
 	"errors"
+	"github.com/openpak/rewards/internal/fairplay"
 	"log"
 	"net/http"
 	"strings"
@@ -139,6 +140,16 @@ func (s *Server) oneEvent(r *http.Request, e eventIn) (string, error) {
 	if e.OccurredAt != nil {
 		ev.OccurredAt = *e.OccurredAt
 	}
+	delta := ev.Delta
+	if ms.Mode == "distinct" {
+		delta = len(ev.Keys)
+	}
+	reason := ""
+	if ms.Mode == "sum" && (delta < 1 || delta > ms.MaxDelta) {
+		reason = "outside metric bounds"
+	}
+	decision, _ := fairplay.Check(ctx, fairplay.Request{Kind: "reward", Account: acct, Title: ms.Title, Board: e.Metric, Session: e.EventID, Value: int64(delta), Reason: reason})
+	ev.FairPlayHold = decision.Hold
 	return s.Store.Ingest(ctx, ev, friends)
 }
 
