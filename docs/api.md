@@ -252,3 +252,7 @@ per-game events for at least two accounts under the same source and room key.
 A room is assigned to its earliest qualifying event in the 14-day window.
 This measures shared presence. Completion, client OS and distinct matches
 cannot be inferred. No account IDs, room keys or event payloads are returned.
+
+`GET /internal/v1/compatibility/switch` requires the internal key. Returns only
+`games`, an array of Switch NEX game keys with two distinct credited accounts
+in one room over the last 14 days. This does not establish match completion.

@@ -85,6 +85,7 @@ func (s *Server) Handler() http.Handler {
 	}
 	i("GET /internal/v1/accounts/{id}/showcase", s.showcase)
 	i("GET /internal/v1/adapter/entitlements", s.entitlements)
+	i("GET /internal/v1/compatibility/switch", s.switchCompatibility)
 	i("GET /internal/v1/adapter/items/{id}/asset", s.adapterAsset)
 	// Game servers hold the events key, not the website's: they may read a player's game inventory and report equips.
 	mux.HandleFunc("GET /internal/v1/adapter/inventory", s.eventsAuth(s.gameInventory))
@@ -733,4 +734,13 @@ func (s *Server) adminSharedRooms(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	out(w, 200, map[string]any{"rooms": rooms})
+}
+
+func (s *Server) switchCompatibility(w http.ResponseWriter, r *http.Request) {
+	games, err := s.Store.SharedSwitchGames(r.Context())
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	out(w, 200, map[string]any{"games": games})
 }

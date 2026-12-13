@@ -255,3 +255,26 @@ func (s *Store) SharedRooms(ctx context.Context) ([]SharedRoomCount, error) {
 	}
 	return counts, rows.Err()
 }
+
+// SharedSwitchGames exposes only game keys. Require a matching NEX source and
+// two credited accounts in the same room within the past fortnight.
+func (s *Store) SharedSwitchGames(ctx context.Context) ([]string, error) {
+	rows, err := s.pool.Query(ctx, `SELECT DISTINCT substr(metric,15) FROM events
+ WHERE state='counted' AND starts_with(metric,'game_sessions.')
+ AND source='switch-nex-'||substr(metric,15) AND cardinality(keys)=1 AND keys[1]<>''
+ AND occurred_at>=now()-interval '14 days' AND occurred_at<now()
+ GROUP BY metric,keys[1] HAVING count(DISTINCT account_id)>=2 ORDER BY 1`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	games := []string{}
+	for rows.Next() {
+		var game string
+		if err := rows.Scan(&game); err != nil {
+			return nil, err
+		}
+		games = append(games, game)
+	}
+	return games, rows.Err()
+}

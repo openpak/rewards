@@ -267,4 +267,13 @@ func TestSharedRoomsPrivateAndDeduplicated(t *testing.T) {
 	if len(row) != 4 || row["game"] != "arms" || row["recent"] != float64(1) || row["previous"] != float64(1) {
 		t.Fatal(body)
 	}
+	path := srv.URL + "/internal/v1/compatibility/switch"
+	if c, _ := do(t, "GET", path, nil, nil); c != 401 {
+		t.Fatal(c)
+	}
+	code, public := do(t, "GET", path, map[string]string{"X-Internal-Key": ikey}, nil)
+	if code != 200 || len(public) != 1 || len(public["games"].([]any)) != 1 || public["games"].([]any)[0] != "arms" {
+		t.Fatal(code, public)
+	}
+
 }
