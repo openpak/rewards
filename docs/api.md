@@ -242,3 +242,13 @@ Keys as elsewhere: `X-Internal-Key` for adapters, `X-Admin-Key` plus `X-Admin-Ac
 | `POST /internal/v1/admin/items/{id}/deliverable` `{deliverable}` | mark whether the game has the asset installed |
 
 Catalogue and inventory items of this kind carry `game: {game_id, game_ref, slot, rarity, origin, deliverable}`.
+
+### Shared room evidence
+
+`GET /internal/v1/admin/shared-rooms` requires the admin key and actor. The
+`rooms` array contains a game slug, metric title and counts for the last seven
+days (`recent`) and preceding seven (`previous`). Each room needs counted
+per-game events for at least two accounts under the same source and room key.
+A room is assigned to its earliest qualifying event in the 14-day window.
+This measures shared presence. Completion, client OS and distinct matches
+cannot be inferred. No account IDs, room keys or event payloads are returned.

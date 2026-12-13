@@ -125,6 +125,7 @@ func (s *Server) Handler() http.Handler {
 	a("POST /internal/v1/admin/flags/{id}/resolve", s.adminResolve)
 	a("GET /internal/v1/admin/audit", s.adminAudit)
 	a("GET /internal/v1/admin/stats", s.adminStats)
+	a("GET /internal/v1/admin/shared-rooms", s.adminSharedRooms)
 	return s.cors(mux)
 }
 
@@ -722,4 +723,14 @@ func (s *Server) adminStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out(w, 200, st)
+}
+
+func (s *Server) adminSharedRooms(w http.ResponseWriter, r *http.Request) {
+	rooms, err := s.Store.SharedRooms(r.Context())
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	out(w, 200, map[string]any{"rooms": rooms})
 }

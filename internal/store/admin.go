@@ -217,3 +217,41 @@ func (s *Store) Stats(ctx context.Context) (Stats, error) {
 	}
 	return st, rows.Err()
 }
+
+// SharedRooms returns only aggregate activity. Multiple metrics can describe
+// one gathering, so use only the per-game family, never the franchise totals.
+type SharedRoomCount struct {
+	Game     string `json:"game"`
+	Title    string `json:"title"`
+	Recent   int    `json:"recent"`
+	Previous int    `json:"previous"`
+}
+
+func (s *Store) SharedRooms(ctx context.Context) ([]SharedRoomCount, error) {
+	rows, err := s.pool.Query(ctx, `
+ WITH rooms AS (
+ SELECT metric,source,keys[1],min(occurred_at) AS first_seen
+ FROM events
+ WHERE state='counted' AND starts_with(metric,'game_sessions.')
+ AND cardinality(keys)=1 AND keys[1]<>'' AND occurred_at>=now()-interval '14 days' AND occurred_at<now()
+ GROUP BY metric,source,keys[1] HAVING count(DISTINCT account_id)>=2
+ )
+ SELECT substr(m.id,15),m.title,
+ count(*) FILTER(WHERE first_seen>=now()-interval '7 days'),
+ count(*) FILTER(WHERE first_seen<now()-interval '7 days')
+ FROM rooms JOIN metrics m ON m.id=rooms.metric
+ GROUP BY m.id,m.title ORDER BY 3 DESC,4 DESC,m.id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	counts := []SharedRoomCount{}
+	for rows.Next() {
+		var c SharedRoomCount
+		if err := rows.Scan(&c.Game, &c.Title, &c.Recent, &c.Previous); err != nil {
+			return nil, err
+		}
+		counts = append(counts, c)
+	}
+	return counts, rows.Err()
+}

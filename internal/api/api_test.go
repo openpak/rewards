@@ -235,3 +235,36 @@ func TestUpcomingCatalog(t *testing.T) {
 		t.Fatal("an upcoming item must not be buyable")
 	}
 }
+
+func TestSharedRoomsPrivateAndDeduplicated(t *testing.T) {
+	srv, db := setup(t)
+	url := srv.URL + "/internal/v1/admin/shared-rooms"
+	if c, _ := do(t, "GET", url, nil, nil); c != 401 {
+		t.Fatal(c)
+	}
+	if c, _ := do(t, "GET", url, map[string]string{"X-Admin-Key": akey}, nil); c != 400 {
+		t.Fatal(c)
+	}
+	_, err := db.Pool().Exec(context.Background(), `
+ INSERT INTO events(event_id,source,account_id,metric,delta,keys,state,occurred_at)
+ SELECT n::text,'switch-nex-arms',acct,'game_sessions.arms',1,ARRAY[room],state,now()-age
+ FROM (VALUES (1,'a','private','counted',interval '1 hour'),(2,'b','private','counted','1 hour'),
+ (3,'a','private','counted','1 hour'),(4,'a','old','counted','8 days'),(5,'b','old','counted','8 days'),
+ (6,'a','single','counted','1 hour'),(7,'a','single','counted','1 hour'),(8,'b','single','held','1 hour'),
+ (9,'a','expired','counted','16 days'),(10,'b','expired','counted','16 days')) AS x(n,acct,room,state,age)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, body := do(t, "GET", url, map[string]string{"X-Admin-Key": akey, "X-Admin-Actor": admin}, nil)
+	if c != 200 {
+		t.Fatal(c)
+	}
+	rooms := body["rooms"].([]any)
+	if len(rooms) != 1 {
+		t.Fatal(body)
+	}
+	row := rooms[0].(map[string]any)
+	if len(row) != 4 || row["game"] != "arms" || row["recent"] != float64(1) || row["previous"] != float64(1) {
+		t.Fatal(body)
+	}
+}
