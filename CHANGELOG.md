@@ -2,6 +2,10 @@
 
 `git log` stays the source of truth; this file is the readable summary.
 
+## v0.33.1 — 2026-12-14
+
+- Handle termination during service restarts. Allow active requests up to six seconds to finish. Long-lived connections can close at the deadline.
+
 ## v0.32.0 — 2026-12-14
 - Live-event metrics & Weekend Cup badge activation (migration `0022_live_events.sql`):
   - Added metrics `s3_big_run_shifts`, `s3_eggstra_work_shifts`, `s3_challenge_matches`, `arms_party_crash_joined`, `arms_party_crash_points`, and `tetris99_maximus_cups_joined`.

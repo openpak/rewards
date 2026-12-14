@@ -162,15 +162,14 @@ func run() error {
 		ReadTimeout:       60 * time.Second,
 		WriteTimeout:      60 * time.Second,
 	}
-	go func() {
-		log.Printf("rewards: http on %s (poll every %s)", srv.Addr, interval)
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Printf("rewards: http: %v", err)
-			stop()
-		}
-	}()
-	<-ctx.Done()
-	sd, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	return srv.Shutdown(sd)
+	errs := make(chan error, 1)
+	log.Printf("rewards: http on %s (poll every %s)", srv.Addr, interval)
+	go func() { errs <- srv.ListenAndServe() }()
+	select {
+	case err := <-errs:
+		return err
+	case <-ctx.Done():
+	}
+	drain(6*time.Second, srv)
+	return nil
 }

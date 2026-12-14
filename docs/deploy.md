@@ -42,3 +42,9 @@ rule and anti-abuse limit) always run.
 
 Module `github.com/openpak/rewards`. Release by pushing a `vX.Y.Z` tag
 (`.github/workflows/release.yml`; tags and manual dispatch only).
+
+## Process termination
+
+Send `SIGTERM` or `SIGINT` and allow at least ten seconds before forcing a stop.
+Allow active requests up to six seconds to finish. Long-lived connections can close at the deadline.
+Check the service logs before retrying interrupted writes.
