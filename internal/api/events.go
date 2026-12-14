@@ -220,14 +220,15 @@ func (s *Server) adminMetricHeld(release bool) http.HandlerFunc {
 	}
 }
 
-// adminGrants gives an event or supporter item to many people: by account id or handle.
+// adminGrants gives an event or supporter item to many people: by account id, handle, or network identity.
 func (s *Server) adminGrants(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Kind       string   `json:"kind"`
-		ItemID     string   `json:"item_id"`
-		Reason     string   `json:"reason"`
-		AccountIDs []string `json:"account_ids"`
-		Handles    []string `json:"handles"`
+		Kind       string     `json:"kind"`
+		ItemID     string     `json:"item_id"`
+		Reason     string     `json:"reason"`
+		AccountIDs []string   `json:"account_ids"`
+		Handles    []string   `json:"handles"`
+		Identities []identity `json:"identities"`
 	}
 	if !decode(w, r, &in) {
 		return
@@ -265,6 +266,52 @@ func (s *Server) adminGrants(w http.ResponseWriter, r *http.Request) {
 			seen[a] = true
 			accts = append(accts, a)
 		}
+	}
+	for _, id := range in.Identities {
+		ns, sub := strings.TrimSpace(id.Namespace), strings.TrimSpace(id.Subject)
+		if ns == "" || sub == "" {
+			unknown = append(unknown, ns+":"+sub)
+			continue
+		}
+		if s.Dir == nil {
+			msg(w, 400, "identities cannot be resolved here")
+			return
+		}
+		a, err := s.Dir.Resolve(r.Context(), ns, sub)
+		if errors.Is(err, core.ErrNoLink) {
+			unknown = append(unknown, ns+":"+sub)
+			continue
+		}
+		if err != nil {
+			log.Printf("rewards: resolve identity: %v", err)
+			msg(w, 502, "account service unavailable")
+			return
+		}
+		a = strings.ToLower(a)
+		if !seen[a] {
+			seen[a] = true
+			accts = append(accts, a)
+		}
+	}
+	if len(accts) == 0 && len(unknown) > 0 {
+		if in.Kind != "event" && in.Kind != "supporter" {
+			msg(w, 400, "kind must be event or supporter")
+			return
+		}
+		if strings.TrimSpace(in.Reason) == "" {
+			msg(w, 400, "a reason is required")
+			return
+		}
+		if _, err := s.Store.GetItem(r.Context(), in.ItemID); err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				msg(w, 400, "item does not exist")
+				return
+			}
+			fail(w, err)
+			return
+		}
+		out(w, 200, map[string]any{"results": []store.GrantResult{}, "unknown": unknown})
+		return
 	}
 	res, err := s.Store.GrantBulk(r.Context(), actor(r), in.Kind, in.ItemID, in.Reason, accts)
 	if err != nil {

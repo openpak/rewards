@@ -125,7 +125,8 @@ A server emits only from the code path that proved the action. Per metric, what 
 | `turf_sessions.s3` | `npln` (Splatoon 3): a watcher over the game sessions (rooms, private battles, matchmaker pools) emits once a player has shared one with another player for 3 minutes | Lobby presence, not a finished match. The identity is `switch` plus the BAAS user id. |
 | `sessions` (Online Sessions) | the account core's session history | already live, no event source. |
 | `friends_played_with` | none wired | needs a co-session signal from matchmaking. |
-| `splatfests_joined` | Splatoon Splatfest match upload, distinct festival ids | |
+| `splatfests_joined` | Splatoon 1/2/3 Splatfest participation/match upload, distinct namespaced festival ids (`s1:<id>`, `s2:<id>`, `s3:<id>`) | |
+| `splatfest_matches.s1`, `.s2`, `.s3` | Splatoon 1/2/3 Splatfest match upload / referee verdict, sum per game (`splatfest_matches` family) | |
 | `kart_tournaments_entered` | MK8 (Wii U) competition score upload, distinct tournament ids | |
 | `maker_courses_uploaded` | SMM1: thumbnail attach complete (`CompleteAttachFile`, ends a course upload). SMM2: `CompleteCourse` | distinct course ids. |
 | `maker_courses_played` | SMM1: course record stored for a course that is not your own (a clear). SMM2: course body download for a course that is not your own | SMM2 has no clear signal; a download is the proxy. |
@@ -153,7 +154,8 @@ POST /internal/v1/admin/grants        X-Admin-Key + X-Admin-Actor (the signed-in
   "item_id": "badge-launch-weekend",
   "reason": "Launch weekend 2026-11-07",            // required, written to the audit trail
   "account_ids": ["…"],                              // and/or
-  "handles": ["@someone"] }                          // resolved through the account core; up to 500 in all
+  "handles": ["@someone"],                           // resolved through the account core; and/or
+  "identities": [{"namespace":"wiiu","subject":"…"}] } // network links resolved through the core; up to 500 resolved accounts in all
 ```
 
 `200 {"results":[{"account_id","status":"granted"|"already_owned"}], "unknown":["ghost"]}`: `unknown` are

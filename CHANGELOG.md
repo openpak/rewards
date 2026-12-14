@@ -2,6 +2,9 @@
 
 `git log` stays the source of truth; this file is the readable summary.
 
+## v0.29.0 — 2026-12-14
+- Splatfest integration (`openpak/prds#274`): added `splatfest_matches.s1`/`.s2`/`.s3` sum metrics, activated `splatfests-1`..`50` missions (migration `0020_splatfest_rewards.sql`), and added network `identities` lookup support (`namespace` + `subject`) to `POST /internal/v1/admin/grants`.
+
 ## v0.27.4 — 2026-12-01
 
 - Migration `0019_wiiu_3ds_leaderboard_metrics.sql` (`openpak/prds#70`): define `leaderboard_new_best.<title>` for the 19 Wii U / 3DS NEX titles backed by core leaderboards (`NEX_CORE_STORAGE=rankings`), so new personal best events from `leaderboards` are no longer rejected as unknown metrics.

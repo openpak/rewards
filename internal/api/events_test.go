@@ -116,4 +116,63 @@ func TestGrantEndpointIsAdminOnly(t *testing.T) {
 	if len(inv["grants"].([]any)) != 2 {
 		t.Fatalf("grants list %v", inv)
 	}
+
+	// Identities resolve via Directory (both known and unknown links) and re-granting is idempotent.
+	idBody := map[string]any{
+		"kind": "event", "item_id": "badge-ev", "reason": "splatfest 1",
+		"identities": []map[string]string{
+			{"namespace": "wiiu", "subject": "1234"},
+			{"namespace": "wiiu", "subject": "5678"},
+			{"namespace": "wiiu", "subject": "9999"},
+		},
+	}
+	c, got = do(t, "POST", u+"/internal/v1/admin/grants", ah, idBody)
+	if c != 200 || len(results(got)) != 2 || len(got["unknown"].([]any)) != 1 || got["unknown"].([]any)[0] != "wiiu:9999" {
+		t.Fatalf("identity grant: %d %v", c, got)
+	}
+	if results(got)[0]["status"] != "already_owned" || results(got)[1]["status"] != "already_owned" {
+		t.Fatalf("expected already_owned on second grant: %v", got)
+	}
+
+	// All-unknown identities still succeed cleanly without touching grants.
+	c, got = do(t, "POST", u+"/internal/v1/admin/grants", ah, map[string]any{
+		"kind": "event", "item_id": "badge-ev", "reason": "splatfest 1",
+		"identities": []map[string]string{{"namespace": "wiiu", "subject": "9999"}},
+	})
+	if c != 200 || len(results(got)) != 0 || len(got["unknown"].([]any)) != 1 {
+		t.Fatalf("all-unknown grant: %d %v", c, got)
+	}
+}
+
+func TestSplatfestMatchesMetricsAndActiveLadder(t *testing.T) {
+	srv, _ := setup(t)
+	eh := map[string]string{"X-Internal-Key": ekey}
+
+	for _, game := range []string{"s1", "s2", "s3"} {
+		c, b := do(t, "POST", srv.URL+"/internal/v1/events", eh, map[string]any{
+			"event_id":   "sfm-" + game,
+			"source":     "test",
+			"metric":     "splatfest_matches." + game,
+			"delta":      1,
+			"account_id": alice,
+		})
+		if c != 200 || results(b)[0]["status"] != "counted" {
+			t.Fatalf("metric %s: %d %v", game, c, b)
+		}
+	}
+
+	c, body := do(t, "GET", srv.URL+"/v1/missions", nil, nil)
+	if c != 200 {
+		t.Fatalf("missions: %d", c)
+	}
+	found := false
+	for _, raw := range body["missions"].([]any) {
+		m := raw.(map[string]any)
+		if m["id"] == "splatfests-1" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected active splatfests-1 mission in public list")
+	}
 }

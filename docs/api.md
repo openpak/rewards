@@ -207,7 +207,7 @@ For the website's `/admin/rewards` page.
 | `PUT /internal/v1/admin/items/{id}/asset?platform=web&role=asset` (or `role=preview`) | raw body, `Content-Type` required, at most 32 MiB; `{sha256, bytes}` |
 | `POST /internal/v1/admin/items/{id}/state` | `{"state":"draft"}`, `"active"` or `"retired"`. Going `active` needs a preview and an asset for every listed platform (text `title` items excepted). `400` otherwise |
 | `GET /internal/v1/admin/missions` | all missions |
-| `GET /internal/v1/admin/metrics`, `PUT .../metrics/{id}`, `POST .../accounts/{id}/metrics/{metric}/release` or `/discard`, `POST /internal/v1/admin/grants`, `GET /internal/v1/admin/grants` | ladder metrics, held events and event/supporter grants: see [metrics.md](metrics.md) |
+| `GET /internal/v1/admin/metrics`, `PUT .../metrics/{id}`, `POST .../accounts/{id}/metrics/{metric}/release` or `/discard`, `POST /internal/v1/admin/grants` (`account_ids`, `handles`, and `identities`), `GET /internal/v1/admin/grants` | ladder metrics, held events and event/supporter grants: see [metrics.md](metrics.md) |
 | `POST /internal/v1/admin/missions`, `PUT /internal/v1/admin/missions/{id}` | create or replace a mission (Mission fields; `reward_points` 0-1000; `reward_item` must exist) |
 
 Item art review (admin checklist before activating): original OpenPak artwork, no Nintendo, Sony or
