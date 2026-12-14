@@ -338,8 +338,9 @@ func TestSessionMissionsAreRepointed(t *testing.T) {
 		"kart-collector": "family_games:kart_sessions", "smash-collector": "family_games:brawl_sessions",
 	}
 	for id, metric := range want {
-		if by[id].Metric != metric || by[id].Active {
-			t.Errorf("%s: metric %q active %v, want %q inactive", id, by[id].Metric, by[id].Active, metric)
+		live := id == "kart-first-mk8dx" || id == "splatoon-first-s2"
+		if by[id].Metric != metric || by[id].Active != live || by[id].AutoClaim != live {
+			t.Errorf("%s: got %+v, want metric %q, active and automatic %t", id, by[id], metric, live)
 		}
 	}
 	// Splatoon 3 has a session metric (npln); its missions are created by the admin loader, not a migration.
@@ -491,4 +492,27 @@ func TestIncrementalGameAwards(t *testing.T) {
 		t.Fatal(n, err)
 	}
 	check(EvDuplicate, 8)
+}
+
+func TestGameEarningsOnceAcrossTitles(t *testing.T) {
+	s, _ := newStore(t)
+	ctx := context.Background()
+	var want int64
+	for _, metric := range []string{"turf_sessions.s1", "turf_sessions.s2", "kart_sessions.mk8dx", "game_sessions.arms", "game_sessions.terraria", "game_sessions.minecraft-wiiu", "game_sessions.clubhouse-games-51", "game_sessions.super-mario-3d-world-bowsers-fury", "game_sessions.super-mario-bros-wonder", "game_sessions.human-fall-flat", "game_sessions.duck-game", "maker_courses_played", "maker_courses_uploaded"} {
+		reward := int64(5)
+		if strings.HasPrefix(metric, "maker_") {
+			reward = 2
+		}
+		want += reward
+		for _, id := range []string{"one", "one", "two"} {
+			e := ev(metric+id, metric, alice)
+			e.Delta, e.Keys = 0, []string{id}
+			if _, err := s.Ingest(ctx, e, nil); err != nil {
+				t.Fatal(err)
+			}
+			if got := balance(t, s, alice); got != want {
+				t.Fatalf("%s %s: balance %d, want %d", metric, id, got, want)
+			}
+		}
+	}
 }

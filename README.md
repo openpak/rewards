@@ -56,3 +56,10 @@ AGPL-3.0-only. See [LICENSE](LICENSE).
 Game servers can report activity, read a shared points balance, deliver
 cosmetics and sell them through the adapter API. Configure automatic payout
 per mission. See [wallet integration](docs/api.md#shared-wallet-for-games).
+
+Migration 0023 enables one automatic five-point first session per supported
+title and the existing Maker play and upload tiers. It preserves prior claims.
+An account with qualifying history can receive outstanding points at the next
+mission refresh. Replaying a session never duplicates its award. See the
+[player guide](https://docs.openpak.org/players/account/#shared-rewards-points)
+for the titles. Keep the same IDs and auto-claim flags on catalogue imports.
