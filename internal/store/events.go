@@ -12,6 +12,7 @@ import (
 
 // Metric is a count game servers may feed: a sum of deltas, or the number of distinct keys.
 type Metric struct {
+	PointsPerUnit int    `json:"points_per_unit"`
 	ID            string `json:"id"`
 	Family        string `json:"family,omitempty"`
 	Title         string `json:"title"`
@@ -23,7 +24,7 @@ type Metric struct {
 }
 
 func (s *Store) Metrics(ctx context.Context) ([]Metric, error) {
-	rows, err := s.pool.Query(ctx, `SELECT id, family, title, mode, daily_cap, max_delta, require_friend, enabled FROM metrics ORDER BY id`)
+	rows, err := s.pool.Query(ctx, `SELECT id, family, title, mode, daily_cap, max_delta, require_friend, enabled, points_per_unit FROM metrics ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -31,7 +32,7 @@ func (s *Store) Metrics(ctx context.Context) ([]Metric, error) {
 	out := []Metric{}
 	for rows.Next() {
 		var m Metric
-		if err := rows.Scan(&m.ID, &m.Family, &m.Title, &m.Mode, &m.DailyCap, &m.MaxDelta, &m.RequireFriend, &m.Enabled); err != nil {
+		if err := rows.Scan(&m.ID, &m.Family, &m.Title, &m.Mode, &m.DailyCap, &m.MaxDelta, &m.RequireFriend, &m.Enabled, &m.PointsPerUnit); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
@@ -41,18 +42,36 @@ func (s *Store) Metrics(ctx context.Context) ([]Metric, error) {
 
 // SetMetric changes the cap, delta limit and switch of a metric (admin).
 func (s *Store) SetMetric(ctx context.Context, actor, id string, cap int64, maxDelta int, enabled bool) error {
+	return s.SetMetricRate(ctx, actor, id, cap, maxDelta, enabled, nil)
+}
+
+// SetMetricRate leaves the rate unchanged for old callers. Only sum metrics
+// can represent incremental currency awards, with a bounded automatic payout.
+func (s *Store) SetMetricRate(ctx context.Context, actor, id string, cap int64, maxDelta int, enabled bool, rate *int) error {
 	if cap <= 0 || maxDelta <= 0 || maxDelta > 1000 {
 		return invalid("daily_cap and max_delta must be positive (max_delta at most 1000)")
 	}
 	return s.tx(ctx, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE metrics SET daily_cap=$2, max_delta=$3, enabled=$4 WHERE id=$1`, id, cap, maxDelta, enabled)
+		var mode string
+		var friend bool
+		var points int
+		err := tx.QueryRow(ctx, `SELECT mode, require_friend, points_per_unit FROM metrics WHERE id=$1 FOR UPDATE`, id).Scan(&mode, &friend, &points)
+		if err == pgx.ErrNoRows {
+			return ErrNotFound
+		}
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
-			return ErrNotFound
+		if rate != nil {
+			points = *rate
 		}
-		return audit(ctx, tx, actor, "metric.set", id, fmt.Sprintf(`{"daily_cap":%d,"max_delta":%d,"enabled":%t}`, cap, maxDelta, enabled))
+		if points < 0 || points > 1000 || points > 0 && (mode != "sum" || friend || cap > 1000/int64(points) || int64(maxDelta) > cap) {
+			return invalid("points require an incremental sum metric with at most 1000 automatic points per day")
+		}
+		if _, err := tx.Exec(ctx, `UPDATE metrics SET daily_cap=$2,max_delta=$3,enabled=$4,points_per_unit=$5 WHERE id=$1`, id, cap, maxDelta, enabled, points); err != nil {
+			return err
+		}
+		return audit(ctx, tx, actor, "metric.set", id, fmt.Sprintf(`{"daily_cap":%d,"max_delta":%d,"enabled":%t,"points_per_unit":%d}`, cap, maxDelta, enabled, points))
 	})
 }
 
@@ -121,8 +140,8 @@ func (s *Store) Ingest(ctx context.Context, ev Event, friends map[string]bool) (
 	var status string
 	err := s.tx(ctx, func(tx pgx.Tx) error {
 		var m Metric
-		if err := tx.QueryRow(ctx, `SELECT id, family, title, mode, daily_cap, max_delta, require_friend, enabled FROM metrics WHERE id=$1`, ev.Metric).
-			Scan(&m.ID, &m.Family, &m.Title, &m.Mode, &m.DailyCap, &m.MaxDelta, &m.RequireFriend, &m.Enabled); err == pgx.ErrNoRows {
+		if err := tx.QueryRow(ctx, `SELECT id, family, title, mode, daily_cap, max_delta, require_friend, enabled, points_per_unit FROM metrics WHERE id=$1`, ev.Metric).
+			Scan(&m.ID, &m.Family, &m.Title, &m.Mode, &m.DailyCap, &m.MaxDelta, &m.RequireFriend, &m.Enabled, &m.PointsPerUnit); err == pgx.ErrNoRows {
 			return invalid("unknown metric")
 		} else if err != nil {
 			return err
@@ -145,7 +164,7 @@ func (s *Store) Ingest(ctx context.Context, ev Event, friends map[string]bool) (
 			return err
 		}
 		var dup bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM events WHERE event_id=$1)`, ev.EventID).Scan(&dup); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM events WHERE event_id=$1) OR EXISTS (SELECT 1 FROM ledger WHERE idem_key='game-award:'||$1)`, ev.EventID).Scan(&dup); err != nil {
 			return err
 		}
 		if dup {
@@ -165,9 +184,10 @@ func (s *Store) Ingest(ctx context.Context, ev Event, friends map[string]bool) (
 			ev.Keys = ok
 			ev.Delta = len(ok)
 		}
+		award := m.PointsPerUnit * ev.Delta
 		ins := func(state string) error {
-			_, err := tx.Exec(ctx, `INSERT INTO events (event_id, source, account_id, metric, delta, keys, state, occurred_at, received_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-				ev.EventID, ev.Source, ev.AccountID, ev.Metric, ev.Delta, ev.Keys, state, ev.OccurredAt, now)
+			_, err := tx.Exec(ctx, `INSERT INTO events (event_id, source, account_id, metric, delta, keys, state, occurred_at, received_at,award) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+				ev.EventID, ev.Source, ev.AccountID, ev.Metric, ev.Delta, ev.Keys, state, ev.OccurredAt, now, award)
 			return err
 		}
 		if a.Frozen || a.Paused {
@@ -183,7 +203,7 @@ func (s *Store) Ingest(ctx context.Context, ev Event, friends map[string]bool) (
 		if err := tx.QueryRow(ctx, `SELECT COALESCE((SELECT counted FROM metric_daily WHERE account_id=$1 AND metric=$2 AND day=$3),0)`, ev.AccountID, ev.Metric, day).Scan(&today); err != nil {
 			return err
 		}
-		if ev.FairPlayHold || today >= m.DailyCap {
+		if ev.FairPlayHold || today >= m.DailyCap || (award > 0 && int64(ev.Delta) > m.DailyCap-today) {
 			status = EvHeld
 			if err := ins("held"); err != nil {
 				return err
@@ -206,6 +226,9 @@ func (s *Store) Ingest(ctx context.Context, ev Event, friends map[string]bool) (
 		}
 		status = EvCounted
 		if err := s.applyCount(ctx, tx, ev.AccountID, m, ev.Delta, ev.Keys, day); err != nil {
+			return err
+		}
+		if err := gameAward(ctx, tx, ev.AccountID, m.ID, ev.EventID, award); err != nil {
 			return err
 		}
 		return s.refreshMissions(ctx, tx, ev.AccountID, now)
@@ -239,34 +262,47 @@ func (s *Store) applyCount(ctx context.Context, tx pgx.Tx, acct string, m Metric
 	return err
 }
 
+func gameAward(ctx context.Context, tx pgx.Tx, acct, metric, eventID string, points int) error {
+	if points == 0 {
+		return nil
+	}
+	_, err := credit(ctx, tx, acct, int64(points), "earn", "game", metric, "game-award:"+eventID, "")
+	return err
+}
+
 // ReleaseHeld counts the events a cap held back after an admin reviewed them (audited) and
 // closes the open flag.
 func (s *Store) ReleaseHeld(ctx context.Context, actor, acct, metric string) (int, error) {
 	released := 0
 	err := s.tx(ctx, func(tx pgx.Tx) error {
 		var m Metric
-		if err := tx.QueryRow(ctx, `SELECT id, family, title, mode, daily_cap, max_delta, require_friend, enabled FROM metrics WHERE id=$1`, metric).
-			Scan(&m.ID, &m.Family, &m.Title, &m.Mode, &m.DailyCap, &m.MaxDelta, &m.RequireFriend, &m.Enabled); err == pgx.ErrNoRows {
+		if err := tx.QueryRow(ctx, `SELECT id, family, title, mode, daily_cap, max_delta, require_friend, enabled, points_per_unit FROM metrics WHERE id=$1`, metric).
+			Scan(&m.ID, &m.Family, &m.Title, &m.Mode, &m.DailyCap, &m.MaxDelta, &m.RequireFriend, &m.Enabled, &m.PointsPerUnit); err == pgx.ErrNoRows {
 			return ErrNotFound
 		} else if err != nil {
 			return err
 		}
-		if _, err := lock(ctx, tx, acct); err != nil {
+		account, err := lock(ctx, tx, acct)
+		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT event_id, delta, keys FROM events WHERE account_id=$1 AND metric=$2 AND state='held' ORDER BY received_at FOR UPDATE`, acct, metric)
+		if account.Frozen || account.Paused {
+			return ErrFrozen
+		}
+		rows, err := tx.Query(ctx, `SELECT event_id, delta, keys, award FROM events WHERE account_id=$1 AND metric=$2 AND state='held' ORDER BY received_at FOR UPDATE`, acct, metric)
 		if err != nil {
 			return err
 		}
 		type h struct {
 			id    string
 			delta int
+			award int
 			keys  []string
 		}
 		var hs []h
 		for rows.Next() {
 			var x h
-			if err := rows.Scan(&x.id, &x.delta, &x.keys); err != nil {
+			if err := rows.Scan(&x.id, &x.delta, &x.keys, &x.award); err != nil {
 				rows.Close()
 				return err
 			}
@@ -279,6 +315,9 @@ func (s *Store) ReleaseHeld(ctx context.Context, actor, acct, metric string) (in
 				return err
 			}
 			if _, err := tx.Exec(ctx, `UPDATE events SET state='counted' WHERE event_id=$1`, x.id); err != nil {
+				return err
+			}
+			if err := gameAward(ctx, tx, acct, metric, x.id, x.award); err != nil {
 				return err
 			}
 			released++

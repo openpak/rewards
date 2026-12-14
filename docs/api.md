@@ -272,3 +272,18 @@ the validator. A 304 is valid only for the same identity and title.
 Send a stable `trans_id` and the displayed `expected_price` to adapter/redeem.
 Success includes the receipt ID and current balance. Retrying the same purchase
 returns the same receipt. Changing the item or expected price returns 409.
+
+### Incremental awards
+
+An administrator can set `points_per_unit` in the metric update request.
+Zero disables direct awards and is the default for all metrics. Omission
+preserves the current rate. Use a dedicated sum metric without friend keys.
+Set `max_delta` at or below `daily_cap` and keep the cap times the rate at
+or below 1,000. The cap counts units. Events crossing the limit are held
+whole. Staff release uses the original award amount.
+
+For a server-owned premium currency, report only verified increments using
+a stable, globally unique event ID. A rate of one credits one point per unit
+on the shared ledger. Do not separately grant local currency or award the same
+activity through a mission. Keep save data, balance reads, purchases and refunds
+out of the event stream. Game awards retain ledger deduplication past event expiry.

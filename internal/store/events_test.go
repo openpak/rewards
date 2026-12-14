@@ -439,3 +439,48 @@ func TestFairPlayHold(t *testing.T) {
 		t.Fatal(n)
 	}
 }
+
+func TestIncrementalGameAwards(t *testing.T) {
+	s, _ := newStore(t)
+	ctx := context.Background()
+	metric := "splatfest_matches.s3"
+	rate := 2
+	if err := s.SetMetricRate(ctx, admin, "kart_sessions.mk8dx", 3, 1, true, &rate); err == nil {
+		t.Fatal("distinct metric accepted")
+	}
+	if err := s.SetMetricRate(ctx, admin, metric, 501, 2, true, &rate); err == nil {
+		t.Fatal("unsafe rate")
+	}
+	if err := s.SetMetricRate(ctx, admin, metric, 3, 2, true, &rate); err != nil {
+		t.Fatal(err)
+	}
+	e := ev("award-1", metric, alice)
+	e.Delta = 2
+	check := func(want string, points int64) {
+		t.Helper()
+		got, err := s.Ingest(ctx, e, nil)
+		if err != nil || got != want {
+			t.Fatal(got, err)
+		}
+		a, err := s.Account(ctx, alice)
+		if err != nil || a.Balance != points {
+			t.Fatal(a, err)
+		}
+	}
+	check(EvCounted, 4)
+	check(EvDuplicate, 4)
+	if _, err := s.pool.Exec(ctx, "DELETE FROM events WHERE event_id=$1", e.EventID); err != nil {
+		t.Fatal(err)
+	}
+	check(EvDuplicate, 4)
+	e.EventID = "award-2"
+	check(EvHeld, 4)
+	rate = 0
+	if err := s.SetMetricRate(ctx, admin, metric, 3, 2, true, &rate); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.ReleaseHeld(ctx, admin, alice, metric); err != nil || n != 1 {
+		t.Fatal(n, err)
+	}
+	check(EvDuplicate, 8)
+}

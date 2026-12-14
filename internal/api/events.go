@@ -186,14 +186,15 @@ func (s *Server) myMetrics(w http.ResponseWriter, r *http.Request, acct string) 
 
 func (s *Server) adminMetric(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		DailyCap int64 `json:"daily_cap"`
-		MaxDelta int   `json:"max_delta"`
-		Enabled  bool  `json:"enabled"`
+		PointsPerUnit *int  `json:"points_per_unit"`
+		DailyCap      int64 `json:"daily_cap"`
+		MaxDelta      int   `json:"max_delta"`
+		Enabled       bool  `json:"enabled"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	if err := s.Store.SetMetric(r.Context(), actor(r), r.PathValue("id"), in.DailyCap, in.MaxDelta, in.Enabled); err != nil {
+	if err := s.Store.SetMetricRate(r.Context(), actor(r), r.PathValue("id"), in.DailyCap, in.MaxDelta, in.Enabled, in.PointsPerUnit); err != nil {
 		fail(w, err)
 		return
 	}
