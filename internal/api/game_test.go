@@ -108,6 +108,9 @@ func TestGameShopAndRedeem(t *testing.T) {
 	if code, m = buy(map[string]any{"expected_price": 80}); code != 200 || m["balance"] != float64(20) {
 		t.Fatalf("buy: %d %v", code, m)
 	}
+	if code, m = buy(map[string]any{"game_ref": "pack_hidden"}); code != 409 || m["code"] != "transaction_conflict" {
+		t.Fatalf("changed item: %d %v", code, m)
+	}
 	if code, m = buy(map[string]any{"trans_id": "t1"}); code != 200 || m["balance"] != float64(20) {
 		t.Fatalf("a retried purchase is charged once: %d %v", code, m)
 	}
@@ -277,5 +280,36 @@ func TestDSTWholeCatalogueFollowsTheGamesRules(t *testing.T) {
 	code, m := do(t, "GET", srv.URL+"/internal/v1/adapter/inventory?namespace=wiiu&subject=1234&game=dst", ev, nil)
 	if owned, _ := m["owned"].([]any); code != 200 || len(owned) != len(sold) {
 		t.Fatalf("inventory holds %d of %d chests (%d)", len(owned), len(sold), code)
+	}
+}
+
+func TestSharedWalletAcrossTitles(t *testing.T) {
+	srv, st := setup(t)
+	ev := map[string]string{"X-Internal-Key": ekey}
+	base := srv.URL + "/internal/v1/"
+	inv := base + "adapter/inventory?game=example-racer&namespace=wiiu&subject=1234"
+	req, _ := http.NewRequest("GET", inv, nil)
+	req.Header.Set("X-Internal-Key", ekey)
+	resp, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	tag := resp.Header.Get("ETag")
+	if tag == "" {
+		t.Fatal("missing validator")
+	}
+	for _, want := range []string{"counted", "duplicate"} {
+		c, b := do(t, "POST", base+"events", ev, map[string]any{"event_id": "festival:1", "source": "test", "metric": "splatfests_joined", "keys": []string{"s3:1"}, "account_id": alice})
+		if c != 200 || results(b)[0]["status"] != want {
+			t.Fatalf("%d %v", c, b)
+		}
+	}
+	if r, err := st.Claim(context.Background(), alice, "splatfests-1", ""); err != nil || r.Points != 0 || r.Balance != 2 {
+		t.Fatalf("claim after auto-credit: %+v %v", r, err)
+	}
+	c, b := do(t, "GET", inv, map[string]string{"X-Internal-Key": ekey, "If-None-Match": tag}, nil)
+	if c != 200 || b["balance"] != float64(2) || b["wallet_rev"] != float64(1) {
+		t.Fatalf("other game did not refresh: %d %v", c, b)
 	}
 }

@@ -50,3 +50,9 @@ Use `example.env` and a throwaway local PostgreSQL for local runs.
 ## Licence
 
 AGPL-3.0-only. See [LICENSE](LICENSE).
+
+## Shared game wallet
+
+Game servers can report activity, read a shared points balance, deliver
+cosmetics and sell them through the adapter API. Configure automatic payout
+per mission. See [wallet integration](docs/api.md#shared-wallet-for-games).

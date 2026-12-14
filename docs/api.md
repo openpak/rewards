@@ -256,3 +256,19 @@ cannot be inferred. No account IDs, room keys or event payloads are returned.
 `GET /internal/v1/compatibility/switch` requires the internal key. Returns only
 `games`, an array of Switch NEX game keys with two distinct credited accounts
 in one room over the last 14 days. This does not establish match completion.
+
+## Shared wallet for games
+
+Set `auto_claim: true` on a mission to settle qualifying progress during the
+same transaction as the progress refresh. The default is false. Use the same
+mission ID, period and reward amounts across manual and automatic claims.
+The Splatfests Joined tiers use automatic settlement. Existing unclaimed
+progress can settle on the next refresh. Paused and frozen accounts do not
+receive automatic grants.
+
+Inventory and shop replies include `wallet_rev`. Revalidate inventory with its
+ETag on every request for currency. A balance change in another game changes
+the validator. A 304 is valid only for the same identity and title.
+Send a stable `trans_id` and the displayed `expected_price` to adapter/redeem.
+Success includes the receipt ID and current balance. Retrying the same purchase
+returns the same receipt. Changing the item or expected price returns 409.

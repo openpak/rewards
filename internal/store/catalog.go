@@ -361,6 +361,18 @@ type Redemption struct {
 // Redeem buys an item with points. idem (the client's Idempotency-Key, may be empty) makes a
 // retried request return the first result.
 func (s *Store) Redeem(ctx context.Context, acct, itemID, idem string) (Redemption, error) {
+	return s.redeem(ctx, acct, itemID, idem, "", nil)
+}
+
+// RedeemGame binds the transaction to the account and title, even when the item changes.
+func (s *Store) RedeemGame(ctx context.Context, acct, itemID, game, trans string, expected *int) (Redemption, error) {
+	if trans == "" || len(trans) > 256 || !gameIDRe.MatchString(game) {
+		return Redemption{}, invalid("game and transaction ID required")
+	}
+	return s.redeem(ctx, acct, itemID, trans, game, expected)
+}
+
+func (s *Store) redeem(ctx context.Context, acct, itemID, idem, game string, expected *int) (Redemption, error) {
 	var out Redemption
 	err := s.tx(ctx, func(tx pgx.Tx) error {
 		a, err := lock(ctx, tx, acct)
@@ -373,9 +385,20 @@ func (s *Store) Redeem(ctx context.Context, acct, itemID, idem string) (Redempti
 		key := ""
 		if idem != "" {
 			key = "shop:" + acct + ":" + itemID + ":k:" + idem
-			err := tx.QueryRow(ctx, `SELECT id, item_id, price, source, state, created_at FROM redemptions WHERE idem_key=$1`, key).
+			legacy := key
+			if game != "" {
+				key = "adapter:" + acct + ":" + game + ":" + idem
+				legacy = "shop:" + acct + ":" + itemID + ":k:game:" + game + ":" + idem
+			}
+			err := tx.QueryRow(ctx, `SELECT id, item_id, price, source, state, created_at FROM redemptions WHERE idem_key IN ($1,$2) ORDER BY (idem_key=$1) DESC LIMIT 1`, key, legacy).
 				Scan(&out.ID, &out.ItemID, &out.Price, &out.Source, &out.State, &out.CreatedAt)
 			if err == nil {
+				if out.ItemID != itemID {
+					return ErrConflict
+				}
+				if expected != nil && out.Price != *expected {
+					return ErrPrice
+				}
 				out.Balance = a.Balance
 				return nil
 			}
@@ -392,6 +415,9 @@ func (s *Store) Redeem(ctx context.Context, acct, itemID, idem string) (Redempti
 			return err
 		}
 		now := s.Now()
+		if expected != nil && (it.Price == nil || *it.Price != *expected) {
+			return ErrPrice
+		}
 		if !it.onSale(now) {
 			return ErrNotForSale
 		}

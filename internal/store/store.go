@@ -21,6 +21,7 @@ import (
 
 var (
 	ErrNotFound     = errors.New("not found")
+	ErrPrice        = errors.New("price mismatch")
 	ErrConflict     = errors.New("conflict")
 	ErrInsufficient = errors.New("not enough points")
 	ErrFrozen       = errors.New("account frozen")
@@ -162,7 +163,7 @@ func credit(ctx context.Context, d q, acct string, delta int64, kind, source, re
 	if kind == "earn" && delta > 0 {
 		earned = delta
 	}
-	_, err = d.Exec(ctx, `UPDATE accounts SET balance = balance + $2, lifetime_earned = lifetime_earned + $3 WHERE account_id = $1`, acct, delta, earned)
+	_, err = d.Exec(ctx, `UPDATE accounts SET wallet_rev = wallet_rev + 1, balance = balance + $2, lifetime_earned = lifetime_earned + $3 WHERE account_id = $1`, acct, delta, earned)
 	var pe *pgconn.PgError
 	if errors.As(err, &pe) && pe.Code == "23514" {
 		return false, ErrInsufficient
@@ -180,6 +181,7 @@ func audit(ctx context.Context, d q, actor, action, target string, detail string
 
 // Account is what the user's own /v1/me shows.
 type Account struct {
+	WalletRev      int64      `json:"wallet_rev"`
 	AccountID      string     `json:"account_id"`
 	Balance        int64      `json:"balance"`
 	LifetimeEarned int64      `json:"lifetime_earned"`
@@ -196,8 +198,8 @@ func (s *Store) Account(ctx context.Context, acct string) (Account, error) {
 		return Account{}, err
 	}
 	a := Account{AccountID: acct}
-	err := s.pool.QueryRow(ctx, `SELECT balance, lifetime_earned, lifetime_play_seconds, frozen, paused, showcase_public, created_at, last_poll_at FROM accounts WHERE account_id = $1`, acct).
-		Scan(&a.Balance, &a.LifetimeEarned, &a.LifetimePlay, &a.Frozen, &a.Paused, &a.ShowcasePublic, &a.CreatedAt, &a.LastPollAt)
+	err := s.pool.QueryRow(ctx, `SELECT wallet_rev, balance, lifetime_earned, lifetime_play_seconds, frozen, paused, showcase_public, created_at, last_poll_at FROM accounts WHERE account_id = $1`, acct).
+		Scan(&a.WalletRev, &a.Balance, &a.LifetimeEarned, &a.LifetimePlay, &a.Frozen, &a.Paused, &a.ShowcasePublic, &a.CreatedAt, &a.LastPollAt)
 	return a, err
 }
 

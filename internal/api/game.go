@@ -41,7 +41,7 @@ func (s *Server) gameInventory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	inv.Account = acct
-	tag := fmt.Sprintf(`"%d-%t-%d-%s"`, inv.Rev, inv.Frozen, len(inv.Base), acct)
+	tag := fmt.Sprintf(`"%d-%d-%t-%d-%s"`, inv.WalletRev, inv.Rev, inv.Frozen, len(inv.Base), acct)
 	w.Header().Set("ETag", tag)
 	if r.Header.Get("If-None-Match") == tag {
 		w.WriteHeader(http.StatusNotModified)
@@ -170,13 +170,15 @@ func (s *Server) gameShop(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	var bal int64
+	var wallet store.Account
 	if acct != "" {
-		if a, err := s.Store.Account(r.Context(), acct); err == nil {
-			bal = a.Balance
+		wallet, err = s.Store.Account(r.Context(), acct)
+		if err != nil {
+			fail(w, err)
+			return
 		}
 	}
-	out(w, 200, map[string]any{"game": q.Get("game"), "account": acct, "balance": bal, "items": items})
+	out(w, 200, map[string]any{"game": q.Get("game"), "account": acct, "balance": wallet.Balance, "wallet_rev": wallet.WalletRev, "items": items})
 }
 
 // gameRedeem: POST /internal/v1/adapter/redeem {namespace, subject, game, game_ref, expected_price, trans_id} buys one game item for
@@ -208,21 +210,14 @@ func (s *Server) gameRedeem(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	it, err := s.Store.GetItem(r.Context(), id)
-	if err != nil {
-		fail(w, err)
-		return
-	}
-	if in.ExpectedPrice != nil && (it.Price == nil || *it.Price != *in.ExpectedPrice) {
+	red, err := s.Store.RedeemGame(r.Context(), acct, id, in.Game, in.TransID, in.ExpectedPrice)
+	switch {
+	case errors.Is(err, store.ErrPrice):
 		out(w, 409, map[string]any{"error": "the price changed", "code": "price_mismatch"})
 		return
-	}
-	idem := ""
-	if in.TransID != "" {
-		idem = "game:" + in.Game + ":" + in.TransID
-	}
-	red, err := s.Store.Redeem(r.Context(), acct, id, idem)
-	switch {
+	case errors.Is(err, store.ErrConflict):
+		out(w, 409, map[string]any{"error": "transaction conflict", "code": "transaction_conflict"})
+		return
 	case errors.Is(err, store.ErrInsufficient):
 		inv, _ := s.Store.GameInventory(r.Context(), acct, in.Game)
 		out(w, 402, map[string]any{"error": "not enough points", "code": "insufficient", "balance": inv.Balance})
@@ -240,5 +235,5 @@ func (s *Server) gameRedeem(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	out(w, 200, map[string]any{"balance": red.Balance, "game_ref": in.GameRef, "item": id})
+	out(w, 200, map[string]any{"receipt": red.ID, "balance": red.Balance, "game_ref": in.GameRef, "item": id})
 }

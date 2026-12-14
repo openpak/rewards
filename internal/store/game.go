@@ -295,14 +295,15 @@ type GameOwned struct {
 
 // GameInventory is what an adapter asks for one account and game.
 type GameInventory struct {
-	Account  string            `json:"account,omitempty"`
-	Balance  int64             `json:"balance"` // the account's points
-	Game     string            `json:"game"`
-	Rev      int64             `json:"rev"`
-	Frozen   bool              `json:"frozen,omitempty"`
-	Owned    []GameOwned       `json:"owned"`
-	Equipped map[string]string `json:"equipped"`
-	Base     []GameRef         `json:"base"`
+	WalletRev int64             `json:"wallet_rev"`
+	Account   string            `json:"account,omitempty"`
+	Balance   int64             `json:"balance"` // the account's points
+	Game      string            `json:"game"`
+	Rev       int64             `json:"rev"`
+	Frozen    bool              `json:"frozen,omitempty"`
+	Owned     []GameOwned       `json:"owned"`
+	Equipped  map[string]string `json:"equipped"`
+	Base      []GameRef         `json:"base"`
 }
 
 // GameInventory returns the deliverable items the account owns, what it has equipped, and the base set every
@@ -313,14 +314,11 @@ func (s *Store) GameInventory(ctx context.Context, acct, game string) (GameInven
 		return out, invalid("unknown game")
 	}
 	var frozen bool
-	err := s.pool.QueryRow(ctx, `SELECT frozen FROM accounts WHERE account_id=$1`, acct).Scan(&frozen)
+	err := s.pool.QueryRow(ctx, `SELECT frozen,balance,wallet_rev FROM accounts WHERE account_id=$1`, acct).Scan(&frozen, &out.Balance, &out.WalletRev)
 	if err != nil && err != pgx.ErrNoRows {
 		return out, err
 	}
 	out.Frozen = frozen
-	if err := s.pool.QueryRow(ctx, `SELECT balance FROM accounts WHERE account_id=$1`, acct).Scan(&out.Balance); err != nil && err != pgx.ErrNoRows {
-		return out, err
-	}
 	if err := s.pool.QueryRow(ctx, `SELECT rev FROM game_rev WHERE account_id=$1 AND game_id=$2`, acct, game).Scan(&out.Rev); err != nil && err != pgx.ErrNoRows {
 		return out, err
 	}

@@ -19,6 +19,7 @@ type Mission struct {
 	Network      string     `json:"network,omitempty"`
 	TitleID      string     `json:"title_id,omitempty"`
 	Requires     *string    `json:"requires,omitempty"`
+	AutoClaim    bool       `json:"auto_claim"`
 	RewardPoints int        `json:"reward_points"`
 	RewardItem   *string    `json:"reward_item,omitempty"`
 	StartsAt     *time.Time `json:"starts_at,omitempty"`
@@ -27,11 +28,11 @@ type Mission struct {
 	Sort         int        `json:"sort"`
 }
 
-const missionCols = `id, title, description, kind, metric, target, network, title_id, requires, reward_points, reward_item, starts_at, ends_at, active, sort`
+const missionCols = `id, title, description, kind, metric, target, network, title_id, requires, reward_points, reward_item, starts_at, ends_at, active, sort, auto_claim`
 
 func scanMission(r pgx.Row) (Mission, error) {
 	var m Mission
-	err := r.Scan(&m.ID, &m.Title, &m.Description, &m.Kind, &m.Metric, &m.Target, &m.Network, &m.TitleID, &m.Requires, &m.RewardPoints, &m.RewardItem, &m.StartsAt, &m.EndsAt, &m.Active, &m.Sort)
+	err := r.Scan(&m.ID, &m.Title, &m.Description, &m.Kind, &m.Metric, &m.Target, &m.Network, &m.TitleID, &m.Requires, &m.RewardPoints, &m.RewardItem, &m.StartsAt, &m.EndsAt, &m.Active, &m.Sort, &m.AutoClaim)
 	return m, err
 }
 
@@ -144,30 +145,55 @@ func (s *Store) refreshMissions(ctx context.Context, tx pgx.Tx, acct string, now
 			ms = append(ms, m)
 		}
 	}
-	rows.Close()
-	for _, m := range ms {
-		if m.Requires != nil {
-			var met bool
-			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM mission_progress WHERE account_id=$1 AND mission_id=$2 AND claimed_at IS NOT NULL)`, acct, *m.Requires).Scan(&met); err != nil {
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	// Revisit blocked tiers only if an automatic claim unlocked a prerequisite.
+	for len(ms) > 0 {
+		unlocked := false
+		var pending []Mission
+		for _, m := range ms {
+			if m.Requires != nil {
+				var met bool
+				if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM mission_progress WHERE account_id=$1 AND mission_id=$2 AND claimed_at IS NOT NULL)`, acct, *m.Requires).Scan(&met); err != nil {
+					return err
+				}
+				if !met {
+					pending = append(pending, m)
+					continue
+				}
+			}
+			v, err := s.metricValue(ctx, tx, acct, m, now)
+			if err != nil {
 				return err
 			}
-			if !met {
+			if v == 0 {
 				continue
 			}
-		}
-		v, err := s.metricValue(ctx, tx, acct, m, now)
-		if err != nil {
-			return err
-		}
-		if v == 0 {
-			continue
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO mission_progress (account_id, mission_id, period, progress, completed_at) VALUES ($1,$2,$3,$4, CASE WHEN $4::bigint >= $5::bigint THEN $6::timestamptz END)
+			if _, err := tx.Exec(ctx, `INSERT INTO mission_progress (account_id, mission_id, period, progress, completed_at) VALUES ($1,$2,$3,$4, CASE WHEN $4::bigint >= $5::bigint THEN $6::timestamptz END)
 			ON CONFLICT (account_id, mission_id, period) DO UPDATE SET progress = EXCLUDED.progress,
 			completed_at = COALESCE(mission_progress.completed_at, EXCLUDED.completed_at)`,
-			acct, m.ID, rules.Period(m.Kind, now), v, m.Target, now); err != nil {
-			return err
+				acct, m.ID, rules.Period(m.Kind, now), v, m.Target, now); err != nil {
+				return err
+			}
+			if m.AutoClaim && v >= m.Target {
+				period := rules.Period(m.Kind, now)
+				var eligible bool
+				if err := tx.QueryRow(ctx, `SELECT claimed_at IS NULL AND NOT frozen AND NOT paused FROM mission_progress JOIN accounts USING(account_id) WHERE account_id=$1 AND mission_id=$2 AND period=$3`, acct, m.ID, period).Scan(&eligible); err != nil {
+					return err
+				}
+				if eligible {
+					if err := s.payMission(ctx, tx, acct, m, period, now, &ClaimResult{}); err != nil {
+						return err
+					}
+					unlocked = true
+				}
+			}
 		}
+		if !unlocked {
+			break
+		}
+		ms = pending
 	}
 	return nil
 }
@@ -281,21 +307,8 @@ func (s *Store) Claim(ctx context.Context, acct, id, period string) (ClaimResult
 			// Idempotent: answer as the first claim did, change nothing.
 			return tx.QueryRow(ctx, `SELECT balance FROM accounts WHERE account_id=$1`, acct).Scan(&res.Balance)
 		}
-		if _, err := tx.Exec(ctx, `UPDATE mission_progress SET claimed_at=$4 WHERE account_id=$1 AND mission_id=$2 AND period=$3`, acct, id, period, now); err != nil {
+		if err := s.payMission(ctx, tx, acct, m, period, now, &res); err != nil {
 			return err
-		}
-		if m.RewardPoints > 0 {
-			if _, err := credit(ctx, tx, acct, int64(m.RewardPoints), "earn", "mission", id+":"+period, "mission:"+id+":"+acct+":"+period, ""); err != nil {
-				return err
-			}
-			res.Points = m.RewardPoints
-		}
-		if m.RewardItem != nil {
-			if granted, err := s.grant(ctx, tx, acct, *m.RewardItem, "mission", "mission:"+id+":"+acct+":"+period); err != nil {
-				return err
-			} else if granted {
-				res.Item = *m.RewardItem
-			}
 		}
 		// The next tier of a ladder may already be earned: show it now.
 		if err := s.refreshMissions(ctx, tx, acct, now); err != nil {
@@ -324,11 +337,11 @@ func (s *Store) UpsertMission(ctx context.Context, actor string, m Mission) erro
 				return invalid("reward_item does not exist")
 			}
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO missions (id,title,description,kind,metric,target,network,title_id,requires,reward_points,reward_item,starts_at,ends_at,active,sort)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+		_, err := tx.Exec(ctx, `INSERT INTO missions (id,title,description,kind,metric,target,network,title_id,requires,reward_points,reward_item,starts_at,ends_at,active,sort,auto_claim)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
 			ON CONFLICT (id) DO UPDATE SET title=$2, description=$3, kind=$4, metric=$5, target=$6, network=$7, title_id=$8, requires=$9,
-			  reward_points=$10, reward_item=$11, starts_at=$12, ends_at=$13, active=$14, sort=$15`,
-			m.ID, m.Title, m.Description, m.Kind, m.Metric, m.Target, m.Network, m.TitleID, m.Requires, m.RewardPoints, m.RewardItem, m.StartsAt, m.EndsAt, m.Active, m.Sort)
+			  reward_points=$10, reward_item=$11, starts_at=$12, ends_at=$13, active=$14, sort=$15, auto_claim=$16`,
+			m.ID, m.Title, m.Description, m.Kind, m.Metric, m.Target, m.Network, m.TitleID, m.Requires, m.RewardPoints, m.RewardItem, m.StartsAt, m.EndsAt, m.Active, m.Sort, m.AutoClaim)
 		if err != nil {
 			return invalid("mission rejected: check kind, metric and requires")
 		}
@@ -393,4 +406,25 @@ func (s *Store) withHistory(ctx context.Context, d q, acct string, m Mission) (h
 		err = d.QueryRow(ctx, `SELECT COUNT(DISTINCT day) FROM activity WHERE account_id=$1 AND ($2='' OR network=$2) AND ($3='' OR title_id=$3)`, acct, m.Network, m.TitleID).Scan(&h.days)
 	}
 	return
+}
+
+// payMission runs under the account lock for both manual and automatic claims.
+func (s *Store) payMission(ctx context.Context, tx pgx.Tx, acct string, m Mission, period string, now time.Time, res *ClaimResult) error {
+	if _, err := tx.Exec(ctx, `UPDATE mission_progress SET claimed_at=$4 WHERE account_id=$1 AND mission_id=$2 AND period=$3`, acct, m.ID, period, now); err != nil {
+		return err
+	}
+	if m.RewardPoints > 0 {
+		if _, err := credit(ctx, tx, acct, int64(m.RewardPoints), "earn", "mission", m.ID+":"+period, "mission:"+m.ID+":"+acct+":"+period, ""); err != nil {
+			return err
+		}
+		res.Points = m.RewardPoints
+	}
+	if m.RewardItem != nil {
+		if granted, err := s.grant(ctx, tx, acct, *m.RewardItem, "mission", "mission:"+m.ID+":"+acct+":"+period); err != nil {
+			return err
+		} else if granted {
+			res.Item = *m.RewardItem
+		}
+	}
+	return nil
 }
