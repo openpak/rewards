@@ -214,15 +214,23 @@ func get2(t *testing.T, s *Store, acct, id string) MissionStatus {
 
 func TestInactiveLadderMissionsAreHidden(t *testing.T) {
 	s, _ := newStore(t)
-	ms, _ := s.MyMissions(context.Background(), alice)
-	for _, m := range ms {
-		if m.Metric != "" && m.ID[:4] == "kart" {
-			t.Fatalf("inactive mission listed: %s", m.ID)
-		}
+	ms, err := s.MyMissions(context.Background(), alice)
+	if err != nil {
+		t.Fatal(err)
 	}
-	all, _ := s.ListMissions(context.Background(), true)
+	visible := make(map[string]bool)
+	for _, m := range ms {
+		visible[m.ID] = true
+	}
+	all, err := s.ListMissions(context.Background(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
 	n := 0
 	for _, m := range all {
+		if !m.Active && visible[m.ID] {
+			t.Fatalf("inactive mission listed: %s", m.ID)
+		}
 		if m.Metric == "kart_sessions" {
 			n++
 			if m.Active {
