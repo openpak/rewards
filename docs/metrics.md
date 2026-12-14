@@ -127,7 +127,13 @@ A server emits only from the code path that proved the action. Per metric, what 
 | `friends_played_with` | none wired | needs a co-session signal from matchmaking. |
 | `splatfests_joined` | Splatoon 1/2/3 Splatfest participation/match upload, distinct namespaced festival ids (`s1:<id>`, `s2:<id>`, `s3:<id>`) | |
 | `splatfest_matches.s1`, `.s2`, `.s3` | Splatoon 1/2/3 Splatfest match upload / referee verdict, sum per game (`splatfest_matches` family) | |
-| `kart_tournaments_entered` | MK8 (Wii U) competition score upload, distinct tournament ids | |
+| `s3_big_run_shifts` | `npln` (Splatoon 3): referee verdict for an active Big Run window (daily cap 100, sum) | Only emitted for finished matches reaching Referee. |
+| `s3_eggstra_work_shifts` | `npln` (Splatoon 3): referee verdict for an active Eggstra Work window (daily cap 100, sum) | Same. |
+| `s3_challenge_matches` | `npln` (Splatoon 3): referee verdict for an active Challenge match (daily cap 100, sum) | Same. |
+| `kart_tournaments_entered` | MK8 (`nex`, `mk8:<id>:<season>`) and MK8 Deluxe (`switch-nex`, `mk8d:<id>:<season>`) competition score upload, distinct per-season tournament ids | |
+| `arms_party_crash_joined` | `switch-nex` (ARMS): Party Crash score submission (`RateObjectWithPosting` on `900000 + FestaID`), distinct (`arms:<id>`) | Server records score ratings; end-to-end console Party Crash playtest still pending. |
+| `arms_party_crash_points` | `switch-nex` (ARMS): Party Crash delta bonus points (`sum`, max delta 500, daily cap 5000) | Same. |
+| `tetris99_maximus_cups_joined` | `switch-nex` (Tetris 99): `MatchmakeReferee::StartRound` with positive Eagle `eventID`, distinct (`t99:<id>`) | Recorded from start-of-round referee report; full Maximus Cup console round still pending. |
 | `maker_courses_uploaded` | SMM1: thumbnail attach complete (`CompleteAttachFile`, ends a course upload). SMM2: `CompleteCourse` | distinct course ids. |
 | `maker_courses_played` | SMM1: course record stored for a course that is not your own (a clear). SMM2: course body download for a course that is not your own | SMM2 has no clear signal; a download is the proxy. |
 | `trades_completed` | `pokemon-global-link` (taker when the trade is accepted, owner when the traded listing is collected) and `pokemon-home` (GTS taker, Wonder Box collect, both sides of a room trade) | GTS ids are shared, so a trade seen by both services counts once. Gen 4/5 trainers have no `wfc` core links, so they count once WFC accounts are linked. |

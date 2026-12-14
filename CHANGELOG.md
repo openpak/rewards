@@ -2,6 +2,11 @@
 
 `git log` stays the source of truth; this file is the readable summary.
 
+## v0.32.0 — 2026-12-14
+- Live-event metrics & Weekend Cup badge activation (migration `0022_live_events.sql`):
+  - Added metrics `s3_big_run_shifts`, `s3_eggstra_work_shifts`, `s3_challenge_matches`, `arms_party_crash_joined`, `arms_party_crash_points`, and `tetris99_maximus_cups_joined`.
+  - Activated the seeded `kart-tournaments-1`, `kart-tournaments-5`, `kart-tournaments-10`, `kart-tournaments-25`, `kart-tournaments-50`, and `kart-tournaments-100` missions.
+
 ## v0.29.0 — 2026-12-14
 - Splatfest integration (`openpak/prds#274`): added `splatfest_matches.s1`/`.s2`/`.s3` sum metrics, activated `splatfests-1`..`50` missions (migration `0020_splatfest_rewards.sql`), and added network `identities` lookup support (`namespace` + `subject`) to `POST /internal/v1/admin/grants`.
 
