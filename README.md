@@ -59,6 +59,9 @@ per mission. See [wallet integration](docs/api.md#shared-wallet-for-games).
 
 Migration 0023 enables one automatic five-point first session per supported
 title and the existing Maker play and upload tiers. It preserves prior claims.
+Migration 0024 extends that first-session award to Stumble Guys (Photon) and
+Fall Guys (roundd). Each requires a qualifying multiplayer session. Login,
+matchmaking and wallet requests alone earn nothing.
 An account with qualifying history can receive outstanding points at the next
 mission refresh. Replaying a session never duplicates its award. See the
 [player guide](https://docs.openpak.org/players/account/#shared-rewards-points)
