@@ -57,3 +57,14 @@ characters. Supply the same value to the trusted website only.
 The key permits reading summaries for any account the website selects.
 Keep it out of clients, bots, logs and other services. Keep the route
 on the private network. Unset the key and restart to remove the route.
+
+### Optional mission claims
+
+After enabling summaries, set `REWARDS_CLAIM_KEY_FILE` or
+`REWARDS_CLAIM_KEY` to a separate random secret of at least 32
+characters, shared only with the trusted website. Holders of both
+credentials can read and claim completed missions for any selected
+account. Protect them accordingly. Keep both internal routes private
+and exclude headers, request bodies and confirmations from logs.
+To revert to read-only summaries, remove the claim credential on both
+services and restart. Rotating this key invalidates pending offers.

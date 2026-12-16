@@ -91,6 +91,10 @@ func run() error {
 	if err != nil || (summaryKey != "" && (len(summaryKey) < 32 || summaryKey == coreKey || summaryKey == webKey || summaryKey == adminKey || summaryKey == eventsKey)) {
 		return errors.New("rewards: optional REWARDS_SUMMARY_KEY must be at least 32 characters and different from other credentials")
 	}
+	claimKey, err := secret("REWARDS_CLAIM_KEY")
+	if err != nil || (claimKey != "" && (summaryKey == "" || len(claimKey) < 32 || claimKey == summaryKey || claimKey == coreKey || claimKey == webKey || claimKey == adminKey || claimKey == eventsKey)) {
+		return errors.New("rewards: optional REWARDS_CLAIM_KEY requires summaries and a separate key of at least 32 characters")
+	}
 	interval, err := time.ParseDuration(env("REWARDS_POLL_INTERVAL", "5m"))
 	if err != nil || interval < 30*time.Second {
 		return errors.New("rewards: REWARDS_POLL_INTERVAL must be a Go duration of at least 30s")
@@ -161,7 +165,7 @@ func run() error {
 	}
 	srv := &http.Server{
 		Addr:              env("REWARDS_HTTP_ADDR", "127.0.0.1:20180"),
-		Handler:           httplog.Middleware((&api.Server{Store: st, Core: cc, Dir: cc, SummaryKey: summaryKey, EventsKey: eventsKey, InternalKey: webKey, AdminKey: adminKey, CORS: origins, RatePerMin: 120, Verse: verse}).Handler()),
+		Handler:           httplog.Middleware((&api.Server{Store: st, Core: cc, Dir: cc, SummaryKey: summaryKey, ClaimKey: claimKey, EventsKey: eventsKey, InternalKey: webKey, AdminKey: adminKey, CORS: origins, RatePerMin: 120, Verse: verse}).Handler()),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
 		WriteTimeout:      60 * time.Second,

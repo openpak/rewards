@@ -33,7 +33,12 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 	}
 	rows := make([]map[string]any, 0, len(missions))
 	for _, m := range missions {
-		rows = append(rows, map[string]any{"title": m.Title, "period": m.Period, "target": m.Target, "progress": m.Progress, "reward_points": m.RewardPoints, "claimed": m.Claimed, "claimable": m.Claimable, "locked": m.Locked})
+		row := map[string]any{"title": m.Title, "period": m.Period, "target": m.Target, "progress": m.Progress, "reward_points": m.RewardPoints, "claimed": m.Claimed, "claimable": m.Claimable, "locked": m.Locked}
+		if s.claimsEnabled() && m.Claimable && !m.Claimed && !m.Locked {
+			row["claim_code"] = s.claimCode(id, m, s.Store.Now().Unix())
+			row["includes_item"] = m.RewardItem != nil
+		}
+		rows = append(rows, row)
 	}
 	out(w, 200, map[string]any{"account_id": id, "balance": balance, "lifetime_earned": lifetime, "play_points": daily.PlayPoints, "play_cap": daily.PlayCap, "missions": rows})
 }

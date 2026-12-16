@@ -302,3 +302,20 @@ The no-store response contains `account_id` for correspondence checks,
 claimed, claimable and locked flags. Uninitialized wallets return zero
 without creating a record. The endpoint never awards or spends points.
 Per-account rate limits use a separate bucket from the mobile API.
+
+### `POST /internal/v1/companion/claim` (optional)
+
+When enabled, claimable summary rows include `claim_code` and
+`includes_item`. Send the exact code as `{"code":"<32 hex characters>"}`
+with `X-Claim-Key` and the authenticated player's `X-OpenPak-Account`.
+The website must resolve the account from the verified session on each
+request. Never take the account from a message or URL.
+
+A code expires after five minutes and covers one account, the exact
+mission definition and its period. A stale offer requires a fresh
+summary. The transaction checks the offer again under lock and uses
+the same completion, prerequisite, freeze and payout rules as mobile.
+A successful response contains `account_id`, `points`, `item_granted`
+and `balance`. Refresh the summary after an uncertain result. An
+already claimed mission cannot pay twice. Badge grants follow existing
+OpenVerse activity settings. This credential cannot buy or equip items.
