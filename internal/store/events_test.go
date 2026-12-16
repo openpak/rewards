@@ -498,7 +498,26 @@ func TestGameEarningsOnceAcrossTitles(t *testing.T) {
 	s, _ := newStore(t)
 	ctx := context.Background()
 	var want int64
-	for _, metric := range []string{"turf_sessions.s1", "turf_sessions.s2", "kart_sessions.mk8dx", "game_sessions.arms", "game_sessions.terraria", "game_sessions.minecraft-wiiu", "game_sessions.clubhouse-games-51", "game_sessions.super-mario-3d-world-bowsers-fury", "game_sessions.super-mario-bros-wonder", "game_sessions.human-fall-flat", "game_sessions.duck-game", "game_sessions.stumble-guys", "game_sessions.fall-guys", "maker_courses_played", "maker_courses_uploaded"} {
+	for _, metric := range []string{
+		"turf_sessions.s1",
+		"turf_sessions.s2",
+		"kart_sessions.mk8dx",
+		"game_sessions.arms",
+		"game_sessions.terraria",
+		"game_sessions.minecraft-wiiu",
+		"game_sessions.clubhouse-games-51",
+		"game_sessions.super-mario-3d-world-bowsers-fury",
+		"game_sessions.super-mario-bros-wonder",
+		"game_sessions.human-fall-flat",
+		"game_sessions.duck-game",
+		"game_sessions.stumble-guys",
+		"game_sessions.fall-guys",
+		"game_sessions.pico-park",
+		"game_sessions.pokemon-scarlet-violet",
+		"game_sessions.mario-party-superstars",
+		"maker_courses_played",
+		"maker_courses_uploaded",
+	} {
 		reward := int64(5)
 		if strings.HasPrefix(metric, "maker_") {
 			reward = 2

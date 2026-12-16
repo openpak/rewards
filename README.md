@@ -62,6 +62,11 @@ title and the existing Maker play and upload tiers. It preserves prior claims.
 Migration 0024 extends that first-session award to Stumble Guys (Photon) and
 Fall Guys (roundd). Each requires a qualifying multiplayer session. Login,
 matchmaking and wallet requests alone earn nothing.
+Migration 0025 adds PICO PARK and Mario Party Superstars (Switch NEX)
+and a single shared mission for Pokémon Scarlet and Pokémon Violet (NPLN).
+Each awards five points once per account. The default threshold is three
+continuous minutes in the same online session with another player.
+
 An account with qualifying history can receive outstanding points at the next
 mission refresh. Replaying a session never duplicates its award. See the
 [player guide](https://docs.openpak.org/players/account/#shared-rewards-points)
