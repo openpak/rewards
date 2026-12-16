@@ -87,6 +87,10 @@ func run() error {
 	if err != nil || (eventsKey != "" && (len(eventsKey) < 32 || eventsKey == webKey || eventsKey == adminKey)) {
 		return errors.New("rewards: REWARDS_EVENTS_KEY (or _FILE), when set, must be at least 32 characters and differ from the other keys")
 	}
+	summaryKey, err := secret("REWARDS_SUMMARY_KEY")
+	if err != nil || (summaryKey != "" && (len(summaryKey) < 32 || summaryKey == coreKey || summaryKey == webKey || summaryKey == adminKey || summaryKey == eventsKey)) {
+		return errors.New("rewards: optional REWARDS_SUMMARY_KEY must be at least 32 characters and different from other credentials")
+	}
 	interval, err := time.ParseDuration(env("REWARDS_POLL_INTERVAL", "5m"))
 	if err != nil || interval < 30*time.Second {
 		return errors.New("rewards: REWARDS_POLL_INTERVAL must be a Go duration of at least 30s")
@@ -157,7 +161,7 @@ func run() error {
 	}
 	srv := &http.Server{
 		Addr:              env("REWARDS_HTTP_ADDR", "127.0.0.1:20180"),
-		Handler:           httplog.Middleware((&api.Server{Store: st, Core: cc, Dir: cc, EventsKey: eventsKey, InternalKey: webKey, AdminKey: adminKey, CORS: origins, RatePerMin: 120, Verse: verse}).Handler()),
+		Handler:           httplog.Middleware((&api.Server{Store: st, Core: cc, Dir: cc, SummaryKey: summaryKey, EventsKey: eventsKey, InternalKey: webKey, AdminKey: adminKey, CORS: origins, RatePerMin: 120, Verse: verse}).Handler()),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
 		WriteTimeout:      60 * time.Second,

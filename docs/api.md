@@ -287,3 +287,18 @@ a stable, globally unique event ID. A rate of one credits one point per unit
 on the shared ledger. Do not separately grant local currency or award the same
 activity through a mission. Keep save data, balance reads, purchases and refunds
 out of the event stream. Game awards retain ledger deduplication past event expiry.
+
+### `GET /internal/v1/companion/summary` (optional)
+
+A trusted website can request a private rewards summary after verifying
+a linked player's session and eligibility. Use `X-Summary-Key` and one
+`X-OpenPak-Account` header with the resolved core ID. Query parameters
+are rejected. This endpoint is disabled by default and has a dedicated
+key, separate from the adapter and admin APIs.
+
+The no-store response contains `account_id` for correspondence checks,
+`balance`, `lifetime_earned`, today's `play_points` and `play_cap`, and
+`missions` with title, period, progress, target, reward points and
+claimed, claimable and locked flags. Uninitialized wallets return zero
+without creating a record. The endpoint never awards or spends points.
+Per-account rate limits use a separate bucket from the mobile API.

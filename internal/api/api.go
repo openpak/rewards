@@ -37,6 +37,7 @@ type Server struct {
 	Store       *store.Store
 	Core        Identity
 	Dir         Directory
+	SummaryKey  string   // website only, private read-only companion summaries
 	EventsKey   string   // game servers (X-Internal-Key on POST /internal/v1/events only); the internal key also works
 	InternalKey string   // website and adapters (X-Internal-Key)
 	AdminKey    string   // admin routes (X-Admin-Key)
@@ -79,6 +80,9 @@ func (s *Server) Handler() http.Handler {
 	u("PUT /v1/me/settings", s.settings)
 	u("DELETE /v1/me", s.erase)
 
+	if len(s.SummaryKey) >= 32 && s.SummaryKey != s.InternalKey && s.SummaryKey != s.AdminKey && s.SummaryKey != s.EventsKey {
+		mux.HandleFunc("GET /internal/v1/companion/summary", s.keyed(s.SummaryKey, "X-Summary-Key", false, s.summary))
+	}
 	// Website and adapters.
 	i := func(p string, h http.HandlerFunc) {
 		mux.HandleFunc(p, s.keyed(s.InternalKey, "X-Internal-Key", false, h))

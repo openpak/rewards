@@ -362,3 +362,12 @@ func (s *Store) PlayCursorTotals(ctx context.Context, acct, ns string) (map[stri
 	}
 	return out, rows.Err()
 }
+
+// Points reads a wallet without creating an account on a companion lookup.
+func (s *Store) Points(ctx context.Context, id string) (balance, lifetime int64, err error) {
+	err = s.pool.QueryRow(ctx, "SELECT balance,lifetime_earned FROM accounts WHERE account_id=$1", id).Scan(&balance, &lifetime)
+	if err == pgx.ErrNoRows {
+		err = nil
+	}
+	return
+}
