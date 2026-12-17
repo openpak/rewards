@@ -45,6 +45,7 @@ func (s *Store) Accrue(ctx context.Context, acct, ns string, entries []TitleTota
 			return err
 		}
 		res.Skipped = a.Frozen || a.Paused
+		changed := false
 		for _, e := range entries {
 			if e.Title == "" || e.Seconds < 0 {
 				continue
@@ -62,10 +63,14 @@ func (s *Store) Accrue(ctx context.Context, acct, ns string, entries []TitleTota
 					acct, ns, e.Title, e.Seconds, e.Sessions, now, hist, res.Skipped, histSess); err != nil {
 					return err
 				}
+				changed = true
 				continue
 			}
 			if err != nil {
 				return err
+			}
+			if e.Seconds != c.total || e.Sessions != c.sessions {
+				changed = true
 			}
 			delta := e.Seconds - c.total
 			counted, clamped := s.R.Clamp(delta, int64(now.Sub(c.seen).Seconds()))
@@ -83,6 +88,7 @@ func (s *Store) Accrue(ctx context.Context, acct, ns string, entries []TitleTota
 				}
 				continue
 			}
+			changed = true
 			if clamped {
 				res.Clamps++
 				if _, err := tx.Exec(ctx, `INSERT INTO daily_earn (account_id, day, source, bucket, points) VALUES ($1,$2,'clamp','',1) ON CONFLICT (account_id, day, source, bucket) DO UPDATE SET points = daily_earn.points + 1`, acct, day); err != nil {
@@ -104,6 +110,9 @@ func (s *Store) Accrue(ctx context.Context, acct, ns string, entries []TitleTota
 			if err != nil {
 				return err
 			}
+			if hp > 0 {
+				changed = true
+			}
 			res.Points += hp
 		}
 		if res.Counted > 0 {
@@ -115,6 +124,9 @@ func (s *Store) Accrue(ctx context.Context, acct, ns string, entries []TitleTota
 			if err := s.settleFriends(ctx, tx, acct); err != nil {
 				return err
 			}
+		}
+		if !changed {
+			return nil
 		}
 		return s.refreshMissions(ctx, tx, acct, now)
 	})

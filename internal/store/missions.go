@@ -172,7 +172,9 @@ func (s *Store) refreshMissions(ctx context.Context, tx pgx.Tx, acct string, now
 			}
 			if _, err := tx.Exec(ctx, `INSERT INTO mission_progress (account_id, mission_id, period, progress, completed_at) VALUES ($1,$2,$3,$4, CASE WHEN $4::bigint >= $5::bigint THEN $6::timestamptz END)
 			ON CONFLICT (account_id, mission_id, period) DO UPDATE SET progress = EXCLUDED.progress,
-			completed_at = COALESCE(mission_progress.completed_at, EXCLUDED.completed_at)`,
+			completed_at = COALESCE(mission_progress.completed_at, EXCLUDED.completed_at)
+			WHERE mission_progress.progress IS DISTINCT FROM EXCLUDED.progress
+			   OR (mission_progress.completed_at IS NULL AND EXCLUDED.completed_at IS NOT NULL)`,
 				acct, m.ID, rules.Period(m.Kind, now), v, m.Target, now); err != nil {
 				return err
 			}
