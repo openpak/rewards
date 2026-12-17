@@ -40,8 +40,9 @@ rule and anti-abuse limit) always run.
 
 ## Repository
 
-Module `github.com/openpak/rewards`. Release by pushing a `vX.Y.Z` tag
-(`.github/workflows/release.yml`; tags and manual dispatch only).
+Module `github.com/openpak/rewards`. Pushes to `main` publish `:latest` (and
+`:sha-<short>`); `vX.Y.Z` tags also publish versioned tags
+(`.github/workflows/release.yml`).
 
 ## Process termination
 
