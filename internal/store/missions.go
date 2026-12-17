@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"reflect"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -262,6 +263,16 @@ type ClaimResult struct {
 // Claim pays a completed mission's reward once per period. period may be the current one or the
 // one before it; "" means the current one.
 func (s *Store) Claim(ctx context.Context, acct, id, period string) (ClaimResult, error) {
+	return s.claim(ctx, acct, id, period, nil, time.Time{})
+}
+
+// ClaimOffered also checks the exact definition shown to the player. A
+// concurrent edit must not change what an existing confirmation pays.
+func (s *Store) ClaimOffered(ctx context.Context, acct string, offer MissionStatus, expires time.Time) (ClaimResult, error) {
+	return s.claim(ctx, acct, offer.ID, offer.Period, &offer.Mission, expires)
+}
+
+func (s *Store) claim(ctx context.Context, acct, id, period string, offer *Mission, expires time.Time) (ClaimResult, error) {
 	var res ClaimResult
 	err := s.tx(ctx, func(tx pgx.Tx) error {
 		a, err := lock(ctx, tx, acct)
@@ -271,7 +282,11 @@ func (s *Store) Claim(ctx context.Context, acct, id, period string) (ClaimResult
 		if a.Frozen {
 			return ErrFrozen
 		}
-		m, err := scanMission(tx.QueryRow(ctx, `SELECT `+missionCols+` FROM missions WHERE id=$1`, id))
+		query := `SELECT ` + missionCols + ` FROM missions WHERE id=$1`
+		if offer != nil {
+			query += " FOR SHARE"
+		}
+		m, err := scanMission(tx.QueryRow(ctx, query, id))
 		if err == pgx.ErrNoRows {
 			return ErrNotFound
 		}
@@ -279,6 +294,9 @@ func (s *Store) Claim(ctx context.Context, acct, id, period string) (ClaimResult
 			return err
 		}
 		now := s.Now()
+		if offer != nil && (!now.Before(expires) || !m.live(now) || !reflect.DeepEqual(*offer, m)) {
+			return invalid("mission changed")
+		}
 		cur := rules.Period(m.Kind, now)
 		if period == "" {
 			period = cur
@@ -306,6 +324,9 @@ func (s *Store) Claim(ctx context.Context, acct, id, period string) (ClaimResult
 		}
 		res = ClaimResult{MissionID: id, Period: period}
 		if claimed {
+			if offer != nil {
+				return invalid("already claimed")
+			}
 			// Idempotent: answer as the first claim did, change nothing.
 			return tx.QueryRow(ctx, `SELECT balance FROM accounts WHERE account_id=$1`, acct).Scan(&res.Balance)
 		}

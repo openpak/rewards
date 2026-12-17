@@ -15,7 +15,7 @@ OpenPak's points, missions and reward shop, in the style of My Nintendo / Club N
 | Endpoint | What |
 | --- | --- |
 | HTTP, port 20180, `/v1` | Website and app: balance, missions, shop, inventory, equip. A signed-in user presents their account-core session as `Authorization: Bearer`; the catalogue and previews are anonymous |
-| HTTP, port 20180, `/internal/v1` | Private network only: adapter entitlement reads, showcase, and the admin API for the website's `/admin`. Not routed publicly |
+| HTTP, port 20180, `/internal/v1` | Private network only: adapter entitlement reads, optional companion summaries and confirmed mission claims, showcase, and the admin API for the website's `/admin`. Not routed publicly |
 | `GET /healthz` | open |
 
 Play time is read only from the account core's own session records. Nothing a console, an app or a
