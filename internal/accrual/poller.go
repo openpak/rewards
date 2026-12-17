@@ -5,6 +5,7 @@ package accrual
 import (
 	"context"
 	"log"
+	"sync"
 	"time"
 
 	"github.com/openpak/rewards/internal/core"
@@ -62,14 +63,32 @@ func (p *Poller) Tick(ctx context.Context) (accounts, points int, err error) {
 				return accounts, points, ctx.Err()
 			}
 			accounts++
-			for _, ns := range p.Namespaces {
-				hist, err := p.Src.History(ctx, id, ns)
-				if err != nil {
-					log.Printf("rewards: history %s/%s: %v", short(id), ns, err)
+			type nsResult struct {
+				hist []core.Title
+				err  error
+			}
+			fetched := make([]nsResult, len(p.Namespaces))
+			var wg sync.WaitGroup
+			for i, ns := range p.Namespaces {
+				wg.Add(1)
+				go func(idx int, namespace string) {
+					defer wg.Done()
+					h, err := p.Src.History(ctx, id, namespace)
+					fetched[idx] = nsResult{hist: h, err: err}
+				}(i, ns)
+			}
+			wg.Wait()
+			for i, ns := range p.Namespaces {
+				r := fetched[i]
+				if r.err != nil {
+					log.Printf("rewards: history %s/%s: %v", short(id), ns, r.err)
 					continue
 				}
-				entries := make([]store.TitleTotal, 0, len(hist))
-				for _, h := range hist {
+				if len(r.hist) == 0 {
+					continue
+				}
+				entries := make([]store.TitleTotal, 0, len(r.hist))
+				for _, h := range r.hist {
 					entries = append(entries, store.TitleTotal{Title: h.ID, Seconds: h.Seconds, Sessions: h.Sessions})
 				}
 				res, err := p.Store.Accrue(ctx, id, ns, entries, now())

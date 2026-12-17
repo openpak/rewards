@@ -2,6 +2,10 @@
 
 `git log` stays the source of truth; this file is the readable summary.
 
+## v0.35.1 — 2026-12-17
+
+- Fetch per-namespace play histories concurrently per account in `accrual.Poller`, skip `Accrue` when a namespace returns no titles, skip `refreshMissions` in `Store.Accrue` when no play cursor changed and no history was paid, and guard `mission_progress` upserts with `WHERE ... IS DISTINCT FROM` to eliminate no-op WAL writes and cut accrual tick duration and Postgres load (prds#574).
+
 ## v0.33.1 — 2026-12-14
 
 - Handle termination during service restarts. Allow active requests up to six seconds to finish. Long-lived connections can close at the deadline.
