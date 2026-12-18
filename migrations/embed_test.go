@@ -108,3 +108,24 @@ func TestWave2BFirstSessionMigrationEmbedded(t *testing.T) {
 		}
 	}
 }
+
+func TestWave3FirstSessionMigrationEmbedded(t *testing.T) {
+	b, err := migrations.FS.ReadFile("0030_wave3_wiiu_3ds_first_session_badges.sql")
+	if err != nil {
+		t.Fatalf("read 0030_wave3_wiiu_3ds_first_session_badges.sql: %v", err)
+	}
+	s := string(b)
+	for _, want := range []string{
+		"animal-crossing-new-leaf",
+		"bayonetta-2",
+		"kid-icarus-uprising",
+		"leaderboard_new_best.pikmin-3",
+		"pokemon-gen6",
+		"tri-force-heroes",
+		"yo-kai-watch-blasters",
+	} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("migration missing %q", want)
+		}
+	}
+}
