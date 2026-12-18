@@ -67,3 +67,24 @@ func TestWave2AFirstSessionMigrationEmbedded(t *testing.T) {
 		}
 	}
 }
+
+func TestWinterKickoffCupBadgeMigrationEmbedded(t *testing.T) {
+	b, err := migrations.FS.ReadFile("0028_winter_kickoff_cup_badge.sql")
+	if err != nil {
+		t.Fatalf("read 0028_winter_kickoff_cup_badge.sql: %v", err)
+	}
+	s := string(b)
+	for _, want := range []string{
+		"badge-winter-kickoff-2026",
+		"Winter Kickoff Cup 2026",
+		"Participated in the Winter Kickoff Cup Weekend Cup (December 2026).",
+		"openpak-original",
+		"INSERT INTO item_assets",
+		"badge-winter-2026",
+		"ON CONFLICT",
+	} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("migration missing %q", want)
+		}
+	}
+}
