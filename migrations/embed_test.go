@@ -28,3 +28,23 @@ func TestLiveEventsMigrationEmbedded(t *testing.T) {
 		}
 	}
 }
+
+func TestWave1FirstSessionMigrationEmbedded(t *testing.T) {
+	b, err := migrations.FS.ReadFile("0026_wave1_first_session_badges.sql")
+	if err != nil {
+		t.Fatalf("read 0026_wave1_first_session_badges.sql: %v", err)
+	}
+	s := string(b)
+	for _, want := range []string{
+		"game_sessions.minecraft-dungeons",
+		"game_sessions.super-mario-odyssey",
+		"smash-first-ult",
+		"streets-of-rage-4",
+		"animal-crossing-new-horizons",
+		"kirbys-dream-buffet",
+	} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("migration missing %q", want)
+		}
+	}
+}

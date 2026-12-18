@@ -67,6 +67,12 @@ and a single shared mission for Pokémon Scarlet and Pokémon Violet (NPLN).
 Each awards five points once per account. The default threshold is three
 continuous minutes in the same online session with another player.
 
+Migration 0026 enables automatic claims for Super Smash Bros. Ultimate
+(`smash-first-ult`), adds session metrics for Minecraft Dungeons and Super
+Mario Odyssey, and adds automatic five-point first-session missions for 16
+additional Switch titles (`first-session-streets-of-rage-4` through
+`first-session-kirbys-dream-buffet`).
+
 An account with qualifying history can receive outstanding points at the next
 mission refresh. Replaying a session never duplicates its award. See the
 [player guide](https://docs.openpak.org/players/account/#shared-rewards-points)
