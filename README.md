@@ -73,6 +73,10 @@ Mario Odyssey, and adds automatic five-point first-session missions for 16
 additional Switch titles (`first-session-streets-of-rage-4` through
 `first-session-kirbys-dream-buffet`).
 
+Migration 0027 adds automatic five-point first-session missions for 19 Wave 2A
+Switch titles (`first-session-astroneer` through
+`first-session-lethal-league-blaze`).
+
 An account with qualifying history can receive outstanding points at the next
 mission refresh. Replaying a session never duplicates its award. See the
 [player guide](https://docs.openpak.org/players/account/#shared-rewards-points)

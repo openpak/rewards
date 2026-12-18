@@ -48,3 +48,22 @@ func TestWave1FirstSessionMigrationEmbedded(t *testing.T) {
 		}
 	}
 }
+
+func TestWave2AFirstSessionMigrationEmbedded(t *testing.T) {
+	b, err := migrations.FS.ReadFile("0027_wave2a_first_session_badges.sql")
+	if err != nil {
+		t.Fatalf("read 0027_wave2a_first_session_badges.sql: %v", err)
+	}
+	s := string(b)
+	for _, want := range []string{
+		"astroneer",
+		"bayonetta-3",
+		"diablo-ii-resurrected",
+		"hello-kitty-island-adventure",
+		"lethal-league-blaze",
+	} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("migration missing %q", want)
+		}
+	}
+}
