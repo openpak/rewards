@@ -88,3 +88,23 @@ func TestWinterKickoffCupBadgeMigrationEmbedded(t *testing.T) {
 		}
 	}
 }
+
+func TestWave2BFirstSessionMigrationEmbedded(t *testing.T) {
+	b, err := migrations.FS.ReadFile("0029_wave2b_first_session_badges.sql")
+	if err != nil {
+		t.Fatalf("read 0029_wave2b_first_session_badges.sql: %v", err)
+	}
+	s := string(b)
+	for _, want := range []string{
+		"monopoly",
+		"moving-out-2",
+		"pokemon-legends-arceus",
+		"risk-of-rain-returns",
+		"tmnt-shredders-revenge",
+		"we-were-here",
+	} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("migration missing %q", want)
+		}
+	}
+}
