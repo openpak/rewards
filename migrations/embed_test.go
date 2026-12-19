@@ -310,3 +310,29 @@ func TestFixMissionCopyMigrationEmbedded(t *testing.T) {
 		}
 	}
 }
+
+func TestOutboundRewardsMigrationEmbedded(t *testing.T) {
+	b, err := migrations.FS.ReadFile("0037_outbound_rewards.sql")
+	if err != nil {
+		t.Fatalf("read 0037_outbound_rewards.sql: %v", err)
+	}
+	s := string(b)
+	for _, want := range []string{
+		"outbound_sessions_hosted",
+		"outbound_full_convoy",
+		"outbound_biomes_visited",
+		"outbound-coop-5",
+		"outbound-coop-25",
+		"outbound-host-first",
+		"outbound-host-10",
+		"outbound-full-convoy",
+		"outbound-biomes-2",
+		"outbound-biomes-4",
+		"3180",
+		"3186",
+	} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("migration missing %q", want)
+		}
+	}
+}
