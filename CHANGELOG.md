@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Splatoon 3 Rewards metrics, missions & GesoTown gear catalog (migration `0033_splatoon3_rewards.sql`, `openpak/prds#616`): restored `splatoon-first-s3` (`turf_sessions.s3`), added `splatoon3_battles` (1 pt/battle, daily cap 20), `splatoon3_coop_shifts` (1 pt/shift, daily cap 20), `splatoon3_special_fest_wins` (5 pts/win, daily cap 10), `splatoon3_replays_shared`, `splatoon3_plaza_posts`, `splatoon3_ikasu_given`, and `splatoon3_gesotown_pickups` metrics with auto-claim missions, plus 9 `game_cosmetic` (`game_id='splatoon-3'`) Murch/Spyke-deliverable gear items redeemable with OpenPak Rewards points.
 - Splatoon 2 Rewards gear & battle metrics (migration `0032_splatoon2_gear_and_metrics.sql`, `openpak/prds#613`): added `splatoon2_battles` (1 pt/battle, daily cap 20) and `splatoon2_anemo_pickups` metrics, auto-claim missions (`splatoon2-anemo-first`, `splatoon2-battles-10/50/250`), and 9 `game_cosmetic` (`game_id='splatoon-2'`) Murch-deliverable gear items redeemable with OpenPak Rewards points.
 
 ## v0.35.1 — 2026-12-17

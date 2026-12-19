@@ -185,3 +185,35 @@ func TestSplatoon2GearAndMetricsMigrationEmbedded(t *testing.T) {
 		}
 	}
 }
+
+func TestSplatoon3RewardsMigrationEmbedded(t *testing.T) {
+	b, err := migrations.FS.ReadFile("0033_splatoon3_rewards.sql")
+	if err != nil {
+		t.Fatalf("read 0033_splatoon3_rewards.sql: %v", err)
+	}
+	s := string(b)
+	for _, want := range []string{
+		"splatoon3_battles",
+		"splatoon3_coop_shifts",
+		"splatoon3_replays_shared",
+		"splatoon3_plaza_posts",
+		"splatoon3_ikasu_given",
+		"splatoon3_special_fest_wins",
+		"splatoon3_gesotown_pickups",
+		"splatoon-first-s3",
+		"splatoon3-gesotown-first",
+		"splatoon3-battles-250",
+		"splatoon3-coop-50",
+		"splatoon3-special-fest-win",
+		"splatoon-3-head-studio-headphones",
+		"splatoon-3-clothes-forge-inkling-parka",
+		"splatoon-3-shoes-punk-whites",
+		"0:5000:13:1",
+		"1:5010:104:1",
+		"2:6006:109:1",
+	} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("migration missing %q", want)
+		}
+	}
+}
