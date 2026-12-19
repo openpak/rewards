@@ -336,3 +336,25 @@ func TestOutboundRewardsMigrationEmbedded(t *testing.T) {
 		}
 	}
 }
+
+func TestPlateUpRewardsMigrationEmbedded(t *testing.T) {
+	b, err := migrations.FS.ReadFile("0038_plateup_rewards.sql")
+	if err != nil {
+		t.Fatalf("read 0038_plateup_rewards.sql: %v", err)
+	}
+	s := string(b)
+	for _, want := range []string{
+		"leaderboard_new_best.plateup",
+		"plateup-coop-5",
+		"plateup-coop-25",
+		"plateup-speedrun-first",
+		"plateup-speedrun-5",
+		"plateup-speedrun-20",
+		"3190",
+		"3194",
+	} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("migration missing %q", want)
+		}
+	}
+}
