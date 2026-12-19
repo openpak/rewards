@@ -257,3 +257,33 @@ func TestWave4BMigrationEmbedded(t *testing.T) {
 		}
 	}
 }
+
+func TestGroundedRewardsMigrationEmbedded(t *testing.T) {
+	b, err := migrations.FS.ReadFile("0035_grounded_rewards.sql")
+	if err != nil {
+		t.Fatalf("read 0035_grounded_rewards.sql: %v", err)
+	}
+	s := string(b)
+	for _, want := range []string{
+		"grounded_shared_worlds_created",
+		"grounded_shared_worlds_shared",
+		"grounded_playgrounds_published",
+		"grounded_playgrounds_downloaded",
+		"grounded_playgrounds_votes_given",
+		"grounded_playgrounds_upvotes_received",
+		"grounded-coop-5",
+		"grounded-coop-25",
+		"grounded-shared-first",
+		"grounded-shared-invite",
+		"grounded-playground-publish",
+		"grounded-playground-download-5",
+		"grounded-playground-votes-5",
+		"grounded-playground-upvotes-10",
+		"3170",
+		"3177",
+	} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("migration missing %q", want)
+		}
+	}
+}

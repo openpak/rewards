@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Grounded (Switch) Rewards metrics & missions (migration `0035_grounded_rewards.sql`, `openpak/prds#617`): added `grounded_shared_worlds_created`, `grounded_shared_worlds_shared`, `grounded_playgrounds_published`, `grounded_playgrounds_downloaded`, `grounded_playgrounds_votes_given`, and `grounded_playgrounds_upvotes_received` (1 pt/upvote, daily cap 20), plus 8 auto-claim missions covering co-op session milestones (`grounded-coop-5`, `grounded-coop-25`), Shared Worlds, and Community Playgrounds.
 - Splatoon 3 Rewards metrics, missions & GesoTown gear catalog (migration `0033_splatoon3_rewards.sql`, `openpak/prds#616`): restored `splatoon-first-s3` (`turf_sessions.s3`), added `splatoon3_battles` (1 pt/battle, daily cap 20), `splatoon3_coop_shifts` (1 pt/shift, daily cap 20), `splatoon3_special_fest_wins` (5 pts/win, daily cap 10), `splatoon3_replays_shared`, `splatoon3_plaza_posts`, `splatoon3_ikasu_given`, and `splatoon3_gesotown_pickups` metrics with auto-claim missions, plus 9 `game_cosmetic` (`game_id='splatoon-3'`) Murch/Spyke-deliverable gear items redeemable with OpenPak Rewards points.
 - Splatoon 2 Rewards gear & battle metrics (migration `0032_splatoon2_gear_and_metrics.sql`, `openpak/prds#613`): added `splatoon2_battles` (1 pt/battle, daily cap 20) and `splatoon2_anemo_pickups` metrics, auto-claim missions (`splatoon2-anemo-first`, `splatoon2-battles-10/50/250`), and 9 `game_cosmetic` (`game_id='splatoon-2'`) Murch-deliverable gear items redeemable with OpenPak Rewards points.
 
