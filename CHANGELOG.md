@@ -2,6 +2,10 @@
 
 `git log` stays the source of truth; this file is the readable summary.
 
+## Unreleased
+
+- Splatoon 2 Rewards gear & battle metrics (migration `0032_splatoon2_gear_and_metrics.sql`, `openpak/prds#613`): added `splatoon2_battles` (1 pt/battle, daily cap 20) and `splatoon2_anemo_pickups` metrics, auto-claim missions (`splatoon2-anemo-first`, `splatoon2-battles-10/50/250`), and 9 `game_cosmetic` (`game_id='splatoon-2'`) Murch-deliverable gear items redeemable with OpenPak Rewards points.
+
 ## v0.35.1 — 2026-12-17
 
 - Fetch per-namespace play histories concurrently per account in `accrual.Poller`, skip `Accrue` when a namespace returns no titles, skip `refreshMissions` in `Store.Accrue` when no play cursor changed and no history was paid, and guard `mission_progress` upserts with `WHERE ... IS DISTINCT FROM` to eliminate no-op WAL writes and cut accrual tick duration and Postgres load (prds#574).

@@ -163,3 +163,25 @@ func TestWave4AMigrationEmbedded(t *testing.T) {
 		}
 	}
 }
+
+func TestSplatoon2GearAndMetricsMigrationEmbedded(t *testing.T) {
+	b, err := migrations.FS.ReadFile("0032_splatoon2_gear_and_metrics.sql")
+	if err != nil {
+		t.Fatalf("read 0032_splatoon2_gear_and_metrics.sql: %v", err)
+	}
+	s := string(b)
+	for _, want := range []string{
+		"splatoon2_battles",
+		"splatoon2_anemo_pickups",
+		"splatoon2-anemo-first",
+		"splatoon2-battles-250",
+		"splatoon-2-head-studio-headphones",
+		"splatoon-2-clothes-forge-inkling-parka",
+		"splatoon-2-shoes-punk-whites",
+		"2:3000:201:0",
+	} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("migration missing %q", want)
+		}
+	}
+}
