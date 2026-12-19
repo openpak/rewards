@@ -351,11 +351,15 @@ func (s *Store) DiscardHeld(ctx context.Context, actor, acct, metric string) (in
 }
 
 // eventValue is a mission's progress for an event metric, a metric family (the sum of its
-// members) or "family_games:<family>" (how many members are at least 1).
+// members) or "family_games:<family>" (how many members in that family or metric_groups are at least 1).
 func eventValue(ctx context.Context, d q, acct, metric string) (int64, bool, error) {
 	if fam, ok := strings.CutPrefix(metric, "family_games:"); ok {
 		var n int64
-		err := d.QueryRow(ctx, `SELECT COUNT(*) FROM metric_counts c JOIN metrics x ON x.id=c.metric WHERE c.account_id=$1 AND x.family=$2 AND c.total >= 1`, acct, fam).Scan(&n)
+		err := d.QueryRow(ctx, `SELECT COUNT(DISTINCT c.metric)
+			FROM metric_counts c
+			LEFT JOIN metrics x ON x.id = c.metric AND x.family = $2
+			LEFT JOIN metric_groups g ON g.metric_id = c.metric AND g.group_id = $2
+			WHERE c.account_id = $1 AND c.total >= 1 AND (x.id IS NOT NULL OR g.metric_id IS NOT NULL)`, acct, fam).Scan(&n)
 		return n, true, err
 	}
 	var known bool
@@ -375,6 +379,9 @@ func validMetric(ctx context.Context, d q, metric string) bool {
 	}
 	if fam, ok := strings.CutPrefix(metric, "family_games:"); ok {
 		metric = fam
+		var ok bool
+		_ = d.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM metrics WHERE id=$1 OR family=$1) OR EXISTS (SELECT 1 FROM metric_groups WHERE group_id=$1)`, metric).Scan(&ok)
+		return ok
 	}
 	var ok bool
 	_ = d.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM metrics WHERE id=$1 OR family=$1)`, metric).Scan(&ok)

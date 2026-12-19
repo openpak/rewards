@@ -129,3 +129,37 @@ func TestWave3FirstSessionMigrationEmbedded(t *testing.T) {
 		}
 	}
 }
+
+func TestWave4AMigrationEmbedded(t *testing.T) {
+	b, err := migrations.FS.ReadFile("0031_wave4a_specialty_collectors_ps3_badges.sql")
+	if err != nil {
+		t.Fatalf("read 0031_wave4a_specialty_collectors_ps3_badges.sql: %v", err)
+	}
+	s := string(b)
+	for _, want := range []string{
+		"CREATE TABLE IF NOT EXISTS metric_groups",
+		"s3_big_run_shifts",
+		"s3_challenge_matches",
+		"s3_eggstra_work_shifts",
+		"spelunky2_daily_runs",
+		"spelunky2_ranked_runs",
+		"tetris99_maximus_cups_joined",
+		"arms_party_crash_joined",
+		"family_games:cozy_collector",
+		"family_games:indie_coop_collector",
+		"family_games:party_collector",
+		"family_games:wiiu_explorer",
+		"family_games:3ds_explorer",
+		"family_games:ps3_classic_collector",
+		"demons-souls",
+		"littlebigplanet-3",
+		"gran-turismo-6",
+		"uncharted-3-drakes-deception",
+		"killzone-3",
+		"resistance-3",
+	} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("migration missing %q", want)
+		}
+	}
+}

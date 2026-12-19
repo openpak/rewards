@@ -535,3 +535,36 @@ func TestGameEarningsOnceAcrossTitles(t *testing.T) {
 		}
 	}
 }
+
+func TestMetricGroupsFamilyGames(t *testing.T) {
+	s, _ := newStore(t)
+	ctx := context.Background()
+	if !validMetric(ctx, s.pool, "family_games:cozy_collector") {
+		t.Fatal("expected family_games:cozy_collector to be valid")
+	}
+	members := []string{
+		"game_sessions.animal-crossing-new-horizons",
+		"game_sessions.stardew-valley",
+		"game_sessions.dinkum",
+		"game_sessions.go-go-town",
+		"game_sessions.outbound",
+	}
+	for i, metric := range members {
+		e := ev(metric+"-g1", metric, alice)
+		e.Delta, e.Keys = 0, []string{"room-1"}
+		if _, err := s.Ingest(ctx, e, nil); err != nil {
+			t.Fatalf("%s: %v", metric, err)
+		}
+		got, ok, err := eventValue(ctx, s.pool, alice, "family_games:cozy_collector")
+		if err != nil || !ok {
+			t.Fatalf("eventValue: ok=%v err=%v", ok, err)
+		}
+		if got != int64(i+1) {
+			t.Fatalf("after %s: got %d, want %d", metric, got, i+1)
+		}
+	}
+	var claimed bool
+	if err := s.pool.QueryRow(ctx, `SELECT claimed_at IS NOT NULL FROM mission_progress WHERE account_id=$1 AND mission_id='cozy-collector'`, alice).Scan(&claimed); err != nil || !claimed {
+		t.Fatalf("cozy-collector claimed=%v err=%v", claimed, err)
+	}
+}
