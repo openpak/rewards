@@ -217,3 +217,43 @@ func TestSplatoon3RewardsMigrationEmbedded(t *testing.T) {
 		}
 	}
 }
+
+func TestWave4BMigrationEmbedded(t *testing.T) {
+	b, err := migrations.FS.ReadFile("0034_wave4b_ps3_x360_badges.sql")
+	if err != nil {
+		t.Fatalf("read 0034_wave4b_ps3_x360_badges.sql: %v", err)
+	}
+	s := string(b)
+	for _, want := range []string{
+		"game_sessions.x360-call-of-duty-black-ops-ii",
+		"motorstorm",
+		"warhawk",
+		"starhawk",
+		"journey",
+		"battlefield-3",
+		"call-of-duty-black-ops-ii",
+		"red-dead-redemption",
+		"tekken-6",
+		"tekken-tag-tournament-2",
+		"soulcalibur-v",
+		"minecraft-playstation-3-edition",
+		"playstation-all-stars-battle-royale",
+		"armored-core-v",
+		"blur",
+		"guilty-gear-xrd-sign",
+		"persona-4-arena-ultimax",
+		"ultimate-marvel-vs-capcom-3",
+		"leaderboard_new_best.x360:4D5307E6",
+		"leaderboard_new_best.x360:4D53085B",
+		"leaderboard_new_best.x360:4D530919",
+		"leaderboard_new_best.x360:4D53082D",
+		"leaderboard_new_best.x360:4D5308AB",
+		"leaderboard_new_best.x360:4D530910",
+		"3140",
+		"3163",
+	} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("migration missing %q", want)
+		}
+	}
+}
