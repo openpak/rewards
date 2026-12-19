@@ -5,11 +5,11 @@
 
 INSERT INTO metrics (id, family, title, mode, daily_cap, max_delta, require_friend, points_per_unit) VALUES
  ('splatoon2_battles', 'splatoon2_battles', 'Splatoon 2 online battles completed', 'sum', 20, 1, false, 1),
- ('splatoon2_anemo_pickups', 'splatoon2_anemo_pickups', 'Splatoon 2 SplatNet gear orders picked up from Murch', 'sum', 20, 1, false, 0)
+ ('splatoon2_anemo_pickups', 'splatoon2_anemo_pickups', 'Splatoon 2 OpenSplat gear orders picked up from Murch', 'sum', 20, 1, false, 0)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO missions (id, title, description, kind, metric, target, requires, reward_points, sort, active, auto_claim) VALUES
- ('splatoon2-anemo-first', 'First SplatNet Gear Order', 'Order gear on OpenSplat and pick it up from Murch in Splatoon 2.', 'once', 'splatoon2_anemo_pickups', 1, NULL, 10, 3120, true, true),
+ ('splatoon2-anemo-first', 'First OpenSplat Gear Order', 'Order gear on OpenSplat and pick it up from Murch in Splatoon 2.', 'once', 'splatoon2_anemo_pickups', 1, NULL, 10, 3120, true, true),
  ('splatoon2-battles-10', 'Splatoon 2 Battles: 10', 'Complete 10 online battles in Splatoon 2.', 'series', 'splatoon2_battles', 10, NULL, 10, 3121, true, true),
  ('splatoon2-battles-50', 'Splatoon 2 Battles: 50', 'Complete 50 online battles in Splatoon 2.', 'series', 'splatoon2_battles', 50, 'splatoon2-battles-10', 25, 3122, true, true),
  ('splatoon2-battles-250', 'Splatoon 2 Battles: 250', 'Complete 250 online battles in Splatoon 2.', 'series', 'splatoon2_battles', 250, 'splatoon2-battles-50', 50, 3123, true, true)

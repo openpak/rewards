@@ -287,3 +287,26 @@ func TestGroundedRewardsMigrationEmbedded(t *testing.T) {
 		}
 	}
 }
+
+func TestFixMissionCopyMigrationEmbedded(t *testing.T) {
+	b, err := migrations.FS.ReadFile("0036_fix_mission_copy.sql")
+	if err != nil {
+		t.Fatalf("read 0036_fix_mission_copy.sql: %v", err)
+	}
+	s := string(b)
+	for _, want := range []string{
+		"1 day of play",
+		"1 hour online",
+		"1 game",
+		"1 online session played in any game.",
+		"1 Kart tournament entered.",
+		"1 Maker course uploaded.",
+		"First OpenSplat Gear Order",
+		"1,000 Hours Online badge.",
+		"50 Different Games badge.",
+	} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("migration missing %q", want)
+		}
+	}
+}
