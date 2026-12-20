@@ -117,6 +117,57 @@ func (s *Store) Audit(ctx context.Context, target string, before int64, limit in
 	return out, rows.Err()
 }
 
+// AdminLedgerRow is a cross-account points ledger entry enriched for staff activity logs.
+type AdminLedgerRow struct {
+	ID        int64     `json:"id"`
+	AccountID string    `json:"account_id"`
+	Delta     int64     `json:"delta"`
+	Kind      string    `json:"kind"`
+	Source    string    `json:"source"`
+	Ref       string    `json:"ref"`
+	RefLabel  string    `json:"ref_label,omitempty"`
+	Actor     string    `json:"actor,omitempty"`
+	Balance   int64     `json:"balance"`
+	Frozen    bool      `json:"frozen,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// RecentLedger returns the newest ledger rows across all accounts (or one account when set).
+func (s *Store) RecentLedger(ctx context.Context, acct string, before int64, limit int) ([]AdminLedgerRow, error) {
+	if limit < 1 || limit > 500 {
+		limit = 100
+	}
+	if before <= 0 {
+		before = 1 << 62
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT l.id, l.account_id, l.delta, l.kind, l.source, l.ref, l.actor, l.created_at,
+		       COALESCE(i.name, m.title, mt.title, ''),
+		       COALESCE(a.balance, 0),
+		       COALESCE(a.frozen, false)
+		FROM ledger l
+		LEFT JOIN items i ON l.source IN ('redeem', 'revoke') AND i.id = l.ref
+		LEFT JOIN missions m ON l.source = 'mission' AND m.id = split_part(l.ref, ':', 1)
+		LEFT JOIN metrics mt ON l.source = 'game' AND mt.id = l.ref
+		LEFT JOIN accounts a ON a.account_id = l.account_id
+		WHERE ($1 = '' OR l.account_id = $1) AND l.id < $2
+		ORDER BY l.id DESC
+		LIMIT $3`, acct, before, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []AdminLedgerRow{}
+	for rows.Next() {
+		var r AdminLedgerRow
+		if err := rows.Scan(&r.ID, &r.AccountID, &r.Delta, &r.Kind, &r.Source, &r.Ref, &r.Actor, &r.CreatedAt, &r.RefLabel, &r.Balance, &r.Frozen); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
 type AccountDetail struct {
 	Account     Account           `json:"account"`
 	Today       Today             `json:"today"`

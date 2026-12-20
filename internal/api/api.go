@@ -133,6 +133,7 @@ func (s *Server) Handler() http.Handler {
 	a("GET /internal/v1/admin/flags", s.adminFlags)
 	a("POST /internal/v1/admin/flags/{id}/resolve", s.adminResolve)
 	a("GET /internal/v1/admin/audit", s.adminAudit)
+	a("GET /internal/v1/admin/ledger", s.adminLedger)
 	a("GET /internal/v1/admin/stats", s.adminStats)
 	a("GET /internal/v1/admin/shared-rooms", s.adminSharedRooms)
 	return s.cors(mux)
@@ -718,6 +719,15 @@ func (s *Server) adminResolve(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) adminAudit(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.Store.Audit(r.Context(), strings.ToLower(r.URL.Query().Get("target")), int64(qint(r, "before", 0)), qint(r, "limit", 100))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	out(w, 200, map[string]any{"entries": rows})
+}
+
+func (s *Server) adminLedger(w http.ResponseWriter, r *http.Request) {
+	rows, err := s.Store.RecentLedger(r.Context(), strings.ToLower(r.URL.Query().Get("account")), int64(qint(r, "before", 0)), qint(r, "limit", 100))
 	if err != nil {
 		fail(w, err)
 		return

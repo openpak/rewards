@@ -205,6 +205,7 @@ For the website's `/admin/rewards` page.
 | `POST /internal/v1/admin/accounts/{account_id}/grant` | `{"item_id":"…"}`: gift an item; `204` |
 | `POST /internal/v1/admin/redemptions/{id}/revoke` | `{"refund": true}` optional; clears the slot; `204` |
 | `GET /internal/v1/admin/audit?target=&before=&limit=` | `{entries:[{id, at, actor, action, target, detail}]}` newest first |
+| `GET /internal/v1/admin/ledger?account=&before=&limit=` | `{entries:[{id, account_id, delta, kind, source, ref, ref_label, actor, balance, frozen, created_at}]}` newest first across all accounts (or filtered to one `account`) |
 | `GET /internal/v1/admin/items` | every item in every state |
 | `POST /internal/v1/admin/items`, `PUT /internal/v1/admin/items/{id}` | create or update metadata (`id`, `kind`, `name`, `description`, `price`, `platforms`, `stock`, `available_from`, `available_until`, `season_start`, `season_end`, `limit_per_account`). State is not set here; `license` is always `openpak-original` |
 | `PUT /internal/v1/admin/items/{id}/asset?platform=web&role=asset` (or `role=preview`) | raw body, `Content-Type` required, at most 32 MiB; `{sha256, bytes}` |

@@ -275,5 +275,60 @@ func TestSharedRoomsPrivateAndDeduplicated(t *testing.T) {
 	if code != 200 || len(public) != 1 || len(public["games"].([]any)) != 1 || public["games"].([]any)[0] != "arms" {
 		t.Fatal(code, public)
 	}
+}
 
+func TestAdminLedger(t *testing.T) {
+	srv, _ := setup(t)
+	u := srv.URL
+	ah := map[string]string{"X-Admin-Key": akey, "X-Admin-Actor": admin}
+	uh := map[string]string{"Authorization": "Bearer tok-alice"}
+
+	// Auth checks
+	if c, _ := do(t, "GET", u+"/internal/v1/admin/ledger", nil, nil); c != 401 {
+		t.Fatalf("missing key: %d", c)
+	}
+	if c, _ := do(t, "GET", u+"/internal/v1/admin/ledger", map[string]string{"X-Admin-Key": akey}, nil); c != 400 {
+		t.Fatalf("missing actor: %d", c)
+	}
+
+	// Grant points and redeem an item so both earn/adjust and spend entries exist.
+	if c, _ := do(t, "POST", u+"/internal/v1/admin/accounts/"+alice+"/adjust", ah, map[string]any{"delta": 200, "reason": "test grant"}); c != 200 {
+		t.Fatalf("adjust: %d", c)
+	}
+	if c, _ := do(t, "POST", u+"/internal/v1/admin/items", ah, map[string]any{
+		"id": "badge-ledger-test", "kind": "badge", "name": "Ledger Test Badge", "price": 75, "platforms": []string{"web"},
+	}); c != 200 {
+		t.Fatalf("create item: %d", c)
+	}
+	for _, role := range []string{"preview", "asset"} {
+		if c, _ := do(t, "PUT", u+"/internal/v1/admin/items/badge-ledger-test/asset?platform=web&role="+role,
+			map[string]string{"X-Admin-Key": akey, "X-Admin-Actor": admin, "Content-Type": "image/png"}, []byte{0x89, 'P', 'N', 'G'}); c != 200 {
+			t.Fatalf("asset %s: %d", role, c)
+		}
+	}
+	if c, _ := do(t, "POST", u+"/internal/v1/admin/items/badge-ledger-test/state", ah, map[string]any{"state": "active"}); c != 204 {
+		t.Fatalf("activate: %d", c)
+	}
+	if c, _ := do(t, "POST", u+"/v1/me/redeem", uh, map[string]any{"item_id": "badge-ledger-test"}); c != 201 {
+		t.Fatalf("redeem: %d", c)
+	}
+
+	c, body := do(t, "GET", u+"/internal/v1/admin/ledger?limit=10", ah, nil)
+	if c != 200 {
+		t.Fatalf("admin ledger: %d %v", c, body)
+	}
+	entries := body["entries"].([]any)
+	if len(entries) != 2 {
+		t.Fatalf("want 2 entries, got %d: %v", len(entries), body)
+	}
+	spend := entries[0].(map[string]any)
+	if spend["account_id"] != alice || spend["kind"] != "spend" || spend["source"] != "redeem" ||
+		spend["delta"] != float64(-75) || spend["ref_label"] != "Ledger Test Badge" || spend["balance"] != float64(125) {
+		t.Fatalf("unexpected spend row: %+v", spend)
+	}
+	adj := entries[1].(map[string]any)
+	if adj["account_id"] != alice || adj["kind"] != "adjust" || adj["source"] != "admin" ||
+		adj["delta"] != float64(200) || adj["actor"] != admin || adj["balance"] != float64(125) {
+		t.Fatalf("unexpected adjust row: %+v", adj)
+	}
 }
