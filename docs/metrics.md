@@ -132,6 +132,7 @@ A server emits only from the code path that proved the action. Per metric, what 
 | `s3_eggstra_work_shifts` | `npln` (Splatoon 3): referee verdict for an active Eggstra Work window (daily cap 100, sum) | Same. |
 | `s3_challenge_matches` | `npln` (Splatoon 3): referee verdict for an active Challenge match (daily cap 100, sum) | Same. |
 | `kart_tournaments_entered` | MK8 (`nex`, `mk8:<id>:<season>`) and MK8 Deluxe (`switch-nex`, `mk8d:<id>:<season>`) competition score upload, distinct per-season tournament ids | |
+| `arms_party_sessions`, `arms_ranked_sessions`, `arms_friend_sessions` | `switch-nex` (ARMS): mode-filtered watcher over ARMS gatherings (`GameMode` 1/101/1001/1101 Party Match, 2 Ranked Match, 3 Friends) after 3 continuous minutes with another player | Lobby presence in that mode, not a finished match. |
 | `arms_party_crash_joined` | `switch-nex` (ARMS): Party Crash score submission (`RateObjectWithPosting` on `900000 + FestaID`), distinct (`arms:<id>`) | Server records score ratings; end-to-end console Party Crash playtest still pending. |
 | `arms_party_crash_points` | `switch-nex` (ARMS): Party Crash delta bonus points (`sum`, max delta 500, daily cap 5000) | Same. |
 | `tetris99_maximus_cups_joined` | `switch-nex` (Tetris 99): `MatchmakeReferee::StartRound` with positive Eagle `eventID`, distinct (`t99:<id>`) | Recorded from start-of-round referee report; full Maximus Cup console round still pending. |
