@@ -138,7 +138,15 @@ A server emits only from the code path that proved the action. Per metric, what 
 | `arms_party_crash_points` | `switch-nex` (ARMS): Party Crash delta bonus points (`sum`, max delta 500, daily cap 5000) | Same. |
 | `tetris99_maximus_cups_joined` | `switch-nex` (Tetris 99): `MatchmakeReferee::StartRound` with positive Eagle `eventID`, distinct (`t99:<id>`) | Recorded from start-of-round referee report; full Maximus Cup console round still pending. |
 | `maker_courses_uploaded` | SMM1: thumbnail attach complete (`CompleteAttachFile`, ends a course upload). SMM2: `CompleteCourse` | distinct course ids. |
-| `maker_courses_played` | SMM1: course record stored for a course that is not your own (a clear). SMM2: course body download for a course that is not your own | SMM2 has no clear signal; a download is the proxy. |
+| `maker_courses_played` | SMM1: course record stored for a course that is not your own (a clear). SMM2: course body download for a course that is not your own | distinct course ids. |
+| `maker_courses_cleared` | SMM2 (`switch-nex`): `PostPlayResult` / `PostPlayResults*` clear on another maker's course | distinct course ids. |
+| `smm2_first_clears`, `smm2_world_records` | SMM2 (`switch-nex`): `PostPlayResult` first clear (`distinct`) or new fastest time (`sum`) on another maker's course | Client-reported clear times. |
+| `smm2_likes_received` | SMM2 (`switch-nex`): `PostRatingInfo` / `PostRatingInfos` Like (`rating=1`) credited to the course owner | One vote per player per course. |
+| `smm2_endless_clears` | SMM2 (`switch-nex`): `DominateEndlessModeCourse` clear in Endless Challenge | sum. |
+| `smm2_versus_wins`, `smm2_coop_clears` | SMM2 (`switch-nex`): `EndBattleMode` win (`sum`) and `EndMultiClear` / `PostPlayResultCoop` clear (`sum`) | Co-op clears never modify Versus rating. |
+| `smm2_super_worlds_published`, `smm2_super_worlds_cleared` | SMM2 (`switch-nex`): `RegisterWorldMap` and `UpdateWorldMapProgress` completion (`distinct` world ids) | |
+| `smm2_comments_posted` | SMM2 (`switch-nex`): `PostCommentText` / `PostCommentStamp` (`sum`) | |
+| `smm2_ninji_clears` | SMM2 (`switch-nex`): `PostPlayResultEventCourse` clear (`distinct` event course ids) | |
 | `trades_completed` | `pokemon-global-link` (taker when the trade is accepted, owner when the traded listing is collected) and `pokemon-home` (GTS taker, Wonder Box collect, both sides of a room trade) | GTS ids are shared, so a trade seen by both services counts once. Gen 4/5 trainers have no `wfc` core links, so they count once WFC accounts are linked. |
 
 ## Admin: held events, metrics, grants
