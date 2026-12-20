@@ -41,14 +41,17 @@ the website may also proxy it. Times are RFC 3339 UTC. Points are integers. Days
 ```json
 { "id": "badge-first-steps", "kind": "badge", "name": "First Steps", "description": "",
   "price": 50, "platforms": ["web", "app"], "stock": null, "available_from": null,
-  "available_until": null, "limit_per_account": 1, "license": "openpak-original",
+  "available_until": null, "season_start": null, "season_end": null,
+  "limit_per_account": 1, "license": "openpak-original",
   "state": "active", "limited": false, "has_preview": true,
   "owned": false, "affordable": true }
 ```
 
-`kind` is one of `badge profile_icon theme title switch_icon x360_gamerpic x360_theme ps3_avatar ps3_theme`;
+`kind` is one of `badge profile_icon theme title switch_icon x360_gamerpic x360_theme ps3_avatar ps3_theme game_cosmetic`;
 it is also the equip slot. `price` is `null` for items that are only granted (mission rewards, gifts).
-`owned` and `affordable` appear only on `/v1/me/catalog`. `limited` is true when stock or an end date applies.
+`owned` and `affordable` appear only on `/v1/me/catalog`. `limited` is true when stock, an end date, or a
+recurring seasonal window (`season_start`/`season_end`, UTC `MM-DD` inclusive; year-wrapping when
+`season_start > season_end`, e.g. `12-01`..`01-05`) applies.
 Preview image: `GET /v1/items/{id}/preview`.
 
 **Mission**
@@ -203,7 +206,7 @@ For the website's `/admin/rewards` page.
 | `POST /internal/v1/admin/redemptions/{id}/revoke` | `{"refund": true}` optional; clears the slot; `204` |
 | `GET /internal/v1/admin/audit?target=&before=&limit=` | `{entries:[{id, at, actor, action, target, detail}]}` newest first |
 | `GET /internal/v1/admin/items` | every item in every state |
-| `POST /internal/v1/admin/items`, `PUT /internal/v1/admin/items/{id}` | create or update metadata (`id`, `kind`, `name`, `description`, `price`, `platforms`, `stock`, `available_from`, `available_until`, `limit_per_account`). State is not set here; `license` is always `openpak-original` |
+| `POST /internal/v1/admin/items`, `PUT /internal/v1/admin/items/{id}` | create or update metadata (`id`, `kind`, `name`, `description`, `price`, `platforms`, `stock`, `available_from`, `available_until`, `season_start`, `season_end`, `limit_per_account`). State is not set here; `license` is always `openpak-original` |
 | `PUT /internal/v1/admin/items/{id}/asset?platform=web&role=asset` (or `role=preview`) | raw body, `Content-Type` required, at most 32 MiB; `{sha256, bytes}` |
 | `POST /internal/v1/admin/items/{id}/state` | `{"state":"draft"}`, `"active"` or `"retired"`. Going `active` needs a preview and an asset for every listed platform (text `title` items excepted). `400` otherwise |
 | `GET /internal/v1/admin/missions` | all missions |
@@ -238,7 +241,7 @@ Keys as elsewhere: `X-Internal-Key` for adapters, `X-Admin-Key` plus `X-Admin-Ac
 | --- | --- |
 | `GET /internal/v1/adapter/inventory?account=&game=` (or `namespace=&subject=` instead of `account`; events key or internal key) | `{game, rev, frozen?, owned:[{game_ref, slot, item, source, acquired_at}], equipped:{slot:game_ref}, base:[{game_ref, slot}]}`. `ETag` follows the revision; `If-None-Match` answers 304 |
 | `PUT /internal/v1/adapter/equipped` `{account, game, slot, game_ref}` | equip (`game_ref` empty clears). 200 with the inventory; 409 `{error, inventory}` when not owned or the wrong slot; 403 frozen |
-| `POST /internal/v1/admin/games/{game}/import` `{catalog_rev, items:[{game_ref, slot, name?, rarity?, origin?, deliverable?, grants?, requires?, price?, platforms?}]}` | upsert, up to 5000 items; answers `{created, updated, unchanged}` |
+| `POST /internal/v1/admin/games/{game}/import` `{catalog_rev, items:[{game_ref, slot, name?, rarity?, origin?, deliverable?, grants?, requires?, price?, platforms?, season_start?, season_end?}]}` | upsert, up to 5000 items; answers `{created, updated, unchanged}`. Omitting `season_start`/`season_end` preserves existing seasonal bounds on update |
 | `POST /internal/v1/admin/items/{id}/deliverable` `{deliverable}` | mark whether the game has the asset installed |
 
 Catalogue and inventory items of this kind carry `game: {game_id, game_ref, slot, rarity, origin, deliverable}`.

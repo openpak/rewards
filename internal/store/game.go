@@ -66,6 +66,8 @@ type GameItemIn struct {
 	Requires    []string `json:"requires"`
 	Price       *int     `json:"price"`
 	Platforms   []string `json:"platforms"`
+	SeasonStart *string  `json:"season_start,omitempty"`
+	SeasonEnd   *string  `json:"season_end,omitempty"`
 }
 
 type ImportResult struct {
@@ -128,6 +130,11 @@ func (s *Store) ImportGameItems(ctx context.Context, actor, game, catalogRev str
 		if len(x.Name) > 80 {
 			return res, invalid("item %d: name is 80 characters at most", i)
 		}
+		if x.SeasonStart != nil || x.SeasonEnd != nil {
+			if _, _, err := normalizeSeasonWindow(x.SeasonStart, x.SeasonEnd); err != nil {
+				return res, invalid("item %d: %s", i, err.Error())
+			}
+		}
 		if k := x.Slot + "\x00" + x.GameRef; seen[k] {
 			return res, invalid("item %d: %s/%s is listed twice", i, x.Slot, x.GameRef)
 		} else {
@@ -164,8 +171,9 @@ func (s *Store) ImportGameItems(ctx context.Context, actor, game, catalogRev str
 					name = x.GameRef
 				}
 				deliv := x.Deliverable != nil && *x.Deliverable
-				if _, err := tx.Exec(ctx, `INSERT INTO items (id, kind, name, price, platforms, license, state) VALUES ($1,$2,$3,$4,$5,'game-native','draft')`,
-					id, KindGame, name, price, plats); err != nil {
+				ss, se, _ := normalizeSeasonWindow(x.SeasonStart, x.SeasonEnd)
+				if _, err := tx.Exec(ctx, `INSERT INTO items (id, kind, name, price, platforms, season_start, season_end, license, state) VALUES ($1,$2,$3,$4,$5,$6,$7,'game-native','draft')`,
+					id, KindGame, name, price, plats, ss, se); err != nil {
 					return err
 				}
 				if _, err := tx.Exec(ctx, `INSERT INTO game_items (item_id, game_id, game_ref, game_slot, rarity, origin, deliverable, verified_at, catalog_rev, grants, requires)
@@ -186,10 +194,18 @@ func (s *Store) ImportGameItems(ctx context.Context, actor, game, catalogRev str
 				return err
 			}
 			changed += t.RowsAffected()
-			if x.Name != "" || x.Price != nil || x.Platforms != nil {
-				t, err := tx.Exec(ctx, `UPDATE items SET name=COALESCE(NULLIF($2,''),name), price=CASE WHEN $3::int IS NULL THEN price ELSE $3 END,
-					platforms=COALESCE($4,platforms) WHERE id=$1 AND (name,price,platforms) IS DISTINCT FROM
-					(COALESCE(NULLIF($2,''),name), CASE WHEN $3::int IS NULL THEN price ELSE $3 END, COALESCE($4,platforms))`, id, x.Name, x.Price, x.Platforms)
+			if x.Name != "" || x.Price != nil || x.Platforms != nil || x.SeasonStart != nil || x.SeasonEnd != nil {
+				hasSeason := x.SeasonStart != nil || x.SeasonEnd != nil
+				ss, se, _ := normalizeSeasonWindow(x.SeasonStart, x.SeasonEnd)
+				t, err := tx.Exec(ctx, `UPDATE items SET
+					name=COALESCE(NULLIF($2,''),name),
+					price=CASE WHEN $3::int IS NULL THEN price ELSE $3 END,
+					platforms=COALESCE($4,platforms),
+					season_start=CASE WHEN $5 THEN $6 ELSE season_start END,
+					season_end=CASE WHEN $5 THEN $7 ELSE season_end END
+					WHERE id=$1 AND (name,price,platforms,season_start,season_end) IS DISTINCT FROM
+					(COALESCE(NULLIF($2,''),name), CASE WHEN $3::int IS NULL THEN price ELSE $3 END, COALESCE($4,platforms), CASE WHEN $5 THEN $6 ELSE season_start END, CASE WHEN $5 THEN $7 ELSE season_end END)`,
+					id, x.Name, x.Price, x.Platforms, hasSeason, ss, se)
 				if err != nil {
 					return err
 				}

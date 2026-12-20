@@ -159,7 +159,9 @@ it can be delivered on. Hard rules, checked in review before an item goes `activ
 | `title` (text) | a profile "title" line | web, app | 100 |
 
 A single item can list several platforms (the same OpenPak artwork exported to each size). Items can be
-**limited**: `stock`, `available_from`/`available_until`, and "mission reward only" (price null).
+**limited**: `stock`, one-shot `available_from`/`available_until`, recurring annual `season_start`/`season_end`
+(`MM-DD` UTC, inclusive, supporting year-wrapping windows such as `12-01`..`01-05`), and "mission reward only"
+(price null).
 Owning an item is permanent; an item taken out of the shop stays in inventories.
 
 Starter catalogue: the migration seeds missions only. Items are created `draft` by the admin once
@@ -224,7 +226,7 @@ here). Migrations are embedded and applied at start (`migrations/`).
 | `friends` | PK (account, other): an accepted friendship, and `awarded` once the friend bonus was paid |
 | `missions` | definitions (section 4), `requires` for chains |
 | `mission_progress` | PK (account, mission, period): `progress`, `completed_at`, `claimed_at` |
-| `items` | catalogue: `id`, `kind`, `name`, `description`, `price` (null = not for sale), `platforms[]`, `stock`, `available_from/until`, `limit_per_account`, `license`, `state` (draft/active/retired) |
+| `items` | catalogue: `id`, `kind`, `name`, `description`, `price` (null = not for sale), `platforms[]`, `stock`, `available_from/until`, `season_start/end` (`MM-DD` UTC recurring), `limit_per_account`, `license`, `state` (draft/active/retired) |
 | `item_assets` | PK (item, platform, role[asset/preview]): `sha256`, `bytes`, `content_type` |
 | `redemptions` | `id`, `account_id`, `item_id`, `price`, `source` (shop/mission/admin), `state` (granted/revoked), `idem_key` UNIQUE, `created_at` |
 | `equipped` | PK (account, slot): `item_id` |

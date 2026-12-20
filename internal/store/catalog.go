@@ -35,6 +35,8 @@ type Item struct {
 	Stock           *int       `json:"stock"`
 	AvailableFrom   *time.Time `json:"available_from,omitempty"`
 	AvailableUntil  *time.Time `json:"available_until,omitempty"`
+	SeasonStart     *string    `json:"season_start,omitempty"`
+	SeasonEnd       *string    `json:"season_end,omitempty"`
 	LimitPerAccount int        `json:"limit_per_account"`
 	License         string     `json:"license"`
 	State           string     `json:"state"`
@@ -45,19 +47,61 @@ type Item struct {
 	Game            *GameInfo  `json:"game,omitempty"` // game cosmetics only
 }
 
-const itemCols = `i.id, i.kind, i.name, i.description, i.price, i.platforms, i.stock, i.available_from, i.available_until, i.limit_per_account, i.license, i.state,
- (i.stock IS NOT NULL OR i.available_until IS NOT NULL),
+const itemCols = `i.id, i.kind, i.name, i.description, i.price, i.platforms, i.stock, i.available_from, i.available_until, i.season_start, i.season_end, i.limit_per_account, i.license, i.state,
+ (i.stock IS NOT NULL OR i.available_until IS NOT NULL OR i.season_end IS NOT NULL),
  EXISTS (SELECT 1 FROM item_assets a WHERE a.item_id=i.id AND a.role='preview')`
+
+var seasonMDRe = regexp.MustCompile(`^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$`)
+
+func normalizeSeasonWindow(start, end *string) (*string, *string, error) {
+	s, e := "", ""
+	if start != nil {
+		s = *start
+	}
+	if end != nil {
+		e = *end
+	}
+	if s == "" && e == "" {
+		return nil, nil, nil
+	}
+	if s == "" || e == "" {
+		return nil, nil, invalid("season_start and season_end must both be set")
+	}
+	for _, v := range []string{s, e} {
+		if !seasonMDRe.MatchString(v) {
+			return nil, nil, invalid("season dates must be MM-DD (UTC), got %q", v)
+		}
+		if _, err := time.Parse("2006-01-02", "2024-"+v); err != nil {
+			return nil, nil, invalid("invalid season date %q", v)
+		}
+	}
+	return &s, &e, nil
+}
+
+// inSeasonWindow reports whether t (UTC) falls inside a recurring MM-DD window (inclusive).
+// When start > end (e.g. 12-01 to 01-05), the window wraps across the year boundary.
+func inSeasonWindow(start, end *string, t time.Time) bool {
+	if start == nil || end == nil || *start == "" || *end == "" {
+		return true
+	}
+	md := t.UTC().Format("01-02")
+	if *start <= *end {
+		return md >= *start && md <= *end
+	}
+	return md >= *start || md <= *end
+}
 
 func scanItem(r pgx.Row) (Item, error) {
 	var it Item
-	err := r.Scan(&it.ID, &it.Kind, &it.Name, &it.Description, &it.Price, &it.Platforms, &it.Stock, &it.AvailableFrom, &it.AvailableUntil, &it.LimitPerAccount, &it.License, &it.State, &it.Limited, &it.HasPreview)
+	err := r.Scan(&it.ID, &it.Kind, &it.Name, &it.Description, &it.Price, &it.Platforms, &it.Stock, &it.AvailableFrom, &it.AvailableUntil, &it.SeasonStart, &it.SeasonEnd, &it.LimitPerAccount, &it.License, &it.State, &it.Limited, &it.HasPreview)
 	return it, err
 }
 
 func (it Item) onSale(t time.Time) bool {
 	return it.State == "active" && it.Price != nil &&
-		(it.AvailableFrom == nil || !t.Before(*it.AvailableFrom)) && (it.AvailableUntil == nil || t.Before(*it.AvailableUntil))
+		(it.AvailableFrom == nil || !t.Before(*it.AvailableFrom)) &&
+		(it.AvailableUntil == nil || t.Before(*it.AvailableUntil)) &&
+		inSeasonWindow(it.SeasonStart, it.SeasonEnd, t)
 }
 
 // Catalog is the shop: active items on sale now. With acct set it marks owned and affordable.
@@ -204,11 +248,16 @@ func (s *Store) UpsertItem(ctx context.Context, actor string, it Item) error {
 			return invalid("unknown platform %q", p)
 		}
 	}
+	var err error
+	it.SeasonStart, it.SeasonEnd, err = normalizeSeasonWindow(it.SeasonStart, it.SeasonEnd)
+	if err != nil {
+		return err
+	}
 	return s.tx(ctx, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO items (id, kind, name, description, price, platforms, stock, available_from, available_until, limit_per_account)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-			ON CONFLICT (id) DO UPDATE SET name=$3, description=$4, price=$5, platforms=$6, stock=$7, available_from=$8, available_until=$9, limit_per_account=$10`,
-			it.ID, it.Kind, it.Name, it.Description, it.Price, it.Platforms, it.Stock, it.AvailableFrom, it.AvailableUntil, it.LimitPerAccount)
+		_, err := tx.Exec(ctx, `INSERT INTO items (id, kind, name, description, price, platforms, stock, available_from, available_until, season_start, season_end, limit_per_account)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+			ON CONFLICT (id) DO UPDATE SET name=$3, description=$4, price=$5, platforms=$6, stock=$7, available_from=$8, available_until=$9, season_start=$10, season_end=$11, limit_per_account=$12`,
+			it.ID, it.Kind, it.Name, it.Description, it.Price, it.Platforms, it.Stock, it.AvailableFrom, it.AvailableUntil, it.SeasonStart, it.SeasonEnd, it.LimitPerAccount)
 		if err != nil {
 			return err
 		}
@@ -570,7 +619,7 @@ func (s *Store) Inventory(ctx context.Context, acct string) ([]InventoryItem, er
 	out := []InventoryItem{}
 	for rows.Next() {
 		var x InventoryItem
-		if err := rows.Scan(&x.ID, &x.Kind, &x.Name, &x.Description, &x.Price, &x.Platforms, &x.Stock, &x.AvailableFrom, &x.AvailableUntil, &x.LimitPerAccount, &x.License, &x.State, &x.Limited, &x.HasPreview,
+		if err := rows.Scan(&x.ID, &x.Kind, &x.Name, &x.Description, &x.Price, &x.Platforms, &x.Stock, &x.AvailableFrom, &x.AvailableUntil, &x.SeasonStart, &x.SeasonEnd, &x.LimitPerAccount, &x.License, &x.State, &x.Limited, &x.HasPreview,
 			&x.RedemptionID, &x.Source, &x.AcquiredAt, &x.Equipped); err != nil {
 			return nil, err
 		}
@@ -698,7 +747,7 @@ func (s *Store) Entitlements(ctx context.Context, acct, platform string) ([]Enti
 	for rows.Next() {
 		var e Entitlement
 		it := &e.Item
-		if err := rows.Scan(&it.ID, &it.Kind, &it.Name, &it.Description, &it.Price, &it.Platforms, &it.Stock, &it.AvailableFrom, &it.AvailableUntil, &it.LimitPerAccount, &it.License, &it.State, &it.Limited, &it.HasPreview,
+		if err := rows.Scan(&it.ID, &it.Kind, &it.Name, &it.Description, &it.Price, &it.Platforms, &it.Stock, &it.AvailableFrom, &it.AvailableUntil, &it.SeasonStart, &it.SeasonEnd, &it.LimitPerAccount, &it.License, &it.State, &it.Limited, &it.HasPreview,
 			&e.SHA256, &e.Bytes, &e.Content, &e.Equipped); err != nil {
 			return nil, err
 		}
