@@ -80,3 +80,27 @@ func TestMinecraftDungeonsFullCatalogMigrationEmbedded(t *testing.T) {
 		t.Fatalf("0046 migration must not use invalid origin 'season'")
 	}
 }
+
+func TestMinecraftDungeonsSeasonalWindowsMigrationEmbedded(t *testing.T) {
+	b, err := migrations.FS.ReadFile("0047_minecraft_dungeons_seasonal_windows.sql")
+	if err != nil {
+		t.Fatalf("read 0047_minecraft_dungeons_seasonal_windows.sql: %v", err)
+	}
+	s := string(b)
+	for _, want := range []string{
+		"season_start = '10-01', season_end = '11-05'",
+		"season_start = '12-01', season_end = '01-05'",
+		"season_start = '05-15', season_end = '06-05'",
+		"mcd1-s01-premium-respawn-06",
+		"mcd1-s02-premium-emote-08",
+		"mcd1-s02-premium-emote-07",
+		"mcd1-s02-premium-respawn-04",
+		"mcd1-cape-anniversary-1",
+		"mcd1-cape-anniversary-2",
+		"mcd1-pet-anniversary-2",
+	} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("0047 migration missing %q", want)
+		}
+	}
+}
