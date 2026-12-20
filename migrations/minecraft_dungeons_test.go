@@ -47,3 +47,36 @@ func TestMinecraftDungeonsRewardsMigrationEmbedded(t *testing.T) {
 		}
 	}
 }
+
+func TestMinecraftDungeonsFullCatalogMigrationEmbedded(t *testing.T) {
+	b, err := migrations.FS.ReadFile("0046_minecraft_dungeons_full_catalog.sql")
+	if err != nil {
+		t.Fatalf("read 0046_minecraft_dungeons_full_catalog.sql: %v", err)
+	}
+	s := string(b)
+	for _, want := range []string{
+		"Birthday Cape",
+		"Gift Wrap Cape",
+		"Baby Moobloom",
+		"Phantom Cape",
+		"Zombified Baby Pig",
+		"Ominous Cape",
+		"Phantom Familiar",
+		"Downpour Cape",
+		"Prism Cape",
+		"Cloudy Climb Cape",
+		"Hero Pose",
+		"Golden Parrot",
+		"game_dungeons_s01_premium_mob_05",
+		"game_dungeons_s03_premium_pet_13",
+		"game_dungeons_s03_premium_skin_07",
+		"game_dungeons_s03_premium_respawn_06",
+	} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("0046 migration missing %q", want)
+		}
+	}
+	if strings.Contains(s, "'season'") {
+		t.Fatalf("0046 migration must not use invalid origin 'season'")
+	}
+}
