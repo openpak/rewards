@@ -100,7 +100,8 @@ so tier N+1 starts counting when tier N is claimed:
 | `friends-played-N` | `friends_played_with` | 1 5 10 25 50 100 250 |
 | `maker-played-N` | `maker_courses_played` | 1 10 25 50 100 500 1000 2500 |
 | `maker-uploaded-N` | `maker_courses_uploaded` | 1 5 10 25 50 100 250 500 |
-| `trades-N` | `trades_completed` | 1 10 25 50 100 500 1000 |
+| `trades-N` | `moving_out_2_sessions_hosted`, `moving_out_2_full_crew` | `t17`: connected Moving Out 2 session owner in a 2+ player session and all connected members in a full 4-player session (3m unbroken) | |
+| `trades_completed` | 1 10 25 50 100 500 1000 |
 | `splatfests-N` | `splatfests_joined` | 1 5 10 25 50 |
 | `kart-tournaments-N` | `kart_tournaments_entered` | 1 5 10 25 50 100 |
 
