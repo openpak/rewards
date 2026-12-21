@@ -323,3 +323,16 @@ A successful response contains `account_id`, `points`, `item_granted`
 and `balance`. Refresh the summary after an uncertain result. An
 already claimed mission cannot pay twice. Badge grants follow existing
 OpenVerse activity settings. This credential cannot buy or equip items.
+
+### Console adapter routes (`/internal/v1/console/*`)
+
+Trusted console adapters (such as `nx-baas` for the native Switch Rewards applet)
+may act on behalf of a console-authenticated player using `X-Internal-Key` plus
+`X-OpenPak-Account: <account UUID>`. These routes execute the exact same handlers,
+per-account rate limiting, freeze/cap checks, and idempotency semantics as `/v1/me/*`:
+
+- `GET /internal/v1/console/me`, `GET /internal/v1/console/ledger`
+- `GET /internal/v1/console/missions`, `POST /internal/v1/console/missions/{id}/claim`
+- `GET /internal/v1/console/catalog`, `POST /internal/v1/console/redeem`
+- `GET /internal/v1/console/inventory`
+- `PUT /internal/v1/console/equipped/{slot}`, `DELETE /internal/v1/console/equipped/{slot}`

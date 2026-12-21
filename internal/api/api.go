@@ -95,6 +95,19 @@ func (s *Server) Handler() http.Handler {
 	i("GET /internal/v1/adapter/entitlements", s.entitlements)
 	i("GET /internal/v1/compatibility/switch", s.switchCompatibility)
 	i("GET /internal/v1/adapter/items/{id}/asset", s.adapterAsset)
+	// Trusted console adapters (e.g. nx-baas) acting on behalf of a verified linked account.
+	cu := func(p string, h func(http.ResponseWriter, *http.Request, string)) {
+		mux.HandleFunc(p, s.consoleUser(h))
+	}
+	cu("GET /internal/v1/console/me", s.me)
+	cu("GET /internal/v1/console/ledger", s.ledger)
+	cu("GET /internal/v1/console/missions", s.myMissions)
+	cu("POST /internal/v1/console/missions/{id}/claim", s.claim)
+	cu("GET /internal/v1/console/catalog", s.myCatalog)
+	cu("POST /internal/v1/console/redeem", s.redeem)
+	cu("GET /internal/v1/console/inventory", s.inventory)
+	cu("PUT /internal/v1/console/equipped/{slot}", s.equip)
+	cu("DELETE /internal/v1/console/equipped/{slot}", s.unequip)
 	// Game servers hold the events key, not the website's: they may read a player's game inventory and report equips.
 	mux.HandleFunc("GET /internal/v1/adapter/inventory", s.eventsAuth(s.gameInventory))
 	mux.HandleFunc("PUT /internal/v1/adapter/equipped", s.eventsAuth(s.gameEquip))
@@ -268,6 +281,24 @@ func (s *Server) keyed(key, header string, needActor bool, h http.HandlerFunc) h
 		}
 		h(w, r)
 	}
+}
+
+// consoleUser guards trusted console-adapter routes with X-Internal-Key and
+// X-OpenPak-Account, applying the same per-account rate limiting as user routes.
+func (s *Server) consoleUser(h func(http.ResponseWriter, *http.Request, string)) http.HandlerFunc {
+	return s.keyed(s.InternalKey, "X-Internal-Key", false, func(w http.ResponseWriter, r *http.Request) {
+		acct := strings.ToLower(strings.TrimSpace(r.Header.Get("X-OpenPak-Account")))
+		if !idRe.MatchString(acct) {
+			msg(w, 400, "X-OpenPak-Account (valid account id) is required")
+			return
+		}
+		if !s.allow(acct) {
+			w.Header().Set("Retry-After", "30")
+			msg(w, 429, "slow down")
+			return
+		}
+		h(w, r, acct)
+	})
 }
 
 func actor(r *http.Request) string { return strings.ToLower(r.Header.Get("X-Admin-Actor")) }
