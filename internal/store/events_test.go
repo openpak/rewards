@@ -382,7 +382,18 @@ func TestSessionMissionsAreRepointed(t *testing.T) {
 func TestLeaderboardAndAchievementMetrics(t *testing.T) {
 	s, _ := newStore(t)
 	ctx := context.Background()
-	for _, m := range []string{"leaderboard_new_best.terraria", "leaderboard_new_best.mario-kart-8-deluxe", "achievement_unlocked.terraria"} {
+	for _, m := range []string{
+		"leaderboard_new_best.terraria",
+		"leaderboard_new_best.mario-kart-8-deluxe",
+		"achievement_unlocked.terraria",
+		"achievement_unlocked.minecraft",
+		"achievement_unlocked.minecraft-dungeons",
+		"achievement_unlocked.minecraft-dungeons-2",
+		"achievement_unlocked.minecraft-legends",
+		"achievement_unlocked.grounded",
+		"achievement_unlocked.crash-team-racing-nitro-fueled",
+		"achievement_unlocked.astroneer",
+	} {
 		for i, want := range []string{EvCounted, EvDuplicate} {
 			got, err := s.Ingest(ctx, Event{EventID: "x:" + m, Source: "test", AccountID: alice, Metric: m, Delta: 1}, nil)
 			if err != nil || got != want {
