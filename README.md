@@ -81,3 +81,11 @@ An account with qualifying history can receive outstanding points at the next
 mission refresh. Replaying a session never duplicates its award. See the
 [player guide](https://docs.openpak.org/players/account/#shared-rewards-points)
 for the titles. Keep the same IDs and auto-claim flags on catalogue imports.
+
+### Optional Discord link bonus
+
+The website calls `POST /internal/v1/accounts/{id}/discord-link` using X-Internal-Key after a successful Discord OAuth link or authenticated role save. The only body field is `subject_hash`, a lowercase SHA-256 digest of `openpak:discord-link:v1:` followed by the decimal Discord user ID. Never send a username, access token or raw Discord ID. This endpoint trusts the internal caller to verify the link.
+
+Migration 0058 records the claim in the same transaction as the five-point discord_link ledger credit. Uniqueness covers each account and each Discord subject. Replays, paused or frozen accounts return 204 without another credit. Saving choices retries transient failures. Unlinking retains the claim and account erasure deletes it. A fresh database also tolerates catalogues without the optional royale-first-smb35 predecessor in migration 0053.
+
+Run database tests serially with `GOWORK=off go test -p 1 ./...` and REWARDS_TEST_DATABASE_URL pointing at a disposable database. Tests recreate the public schema.

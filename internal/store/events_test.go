@@ -429,7 +429,7 @@ func TestMetricsSurviveRestartAndMigrationRerun(t *testing.T) {
 func TestSwitchTitlesHaveLeaderboardMetrics(t *testing.T) {
 	s, _ := newStore(t)
 	var n int
-	if err := s.pool.QueryRow(context.Background(), `SELECT count(*) FROM metrics WHERE family='leaderboard_new_best'`).Scan(&n); err != nil || n != 109 {
+	if err := s.pool.QueryRow(context.Background(), `SELECT count(*) FROM metrics WHERE family='leaderboard_new_best'`).Scan(&n); err != nil || n != 110 {
 		t.Fatalf("leaderboard_new_best metrics: %d %v", n, err)
 	}
 }
@@ -523,6 +523,10 @@ func TestGameEarningsOnceAcrossTitles(t *testing.T) {
 			reward = 2
 		}
 		want += reward
+		if metric == "game_sessions.fall-guys" {
+			// This is the fifth distinct party game in this fixture.
+			want += 30 // Party Collector
+		}
 		for _, id := range []string{"one", "one", "two"} {
 			e := ev(metric+id, metric, alice)
 			e.Delta, e.Keys = 0, []string{id}

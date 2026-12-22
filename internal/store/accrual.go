@@ -502,3 +502,20 @@ func (s *Store) BackfillDays(ctx context.Context, acct string, fetch func(ctx co
 		return s.refreshMissions(ctx, tx, acct, s.Now())
 	})
 }
+
+// DiscordLink credits at most once per OpenPak account and Discord identity.
+// Keep the pseudonymous claim out of the player-visible ledger.
+func (s *Store) DiscordLink(ctx context.Context, acct, subject string) error {
+	return s.tx(ctx, func(tx pgx.Tx) error {
+		a, err := lock(ctx, tx, acct)
+		if err != nil || a.Frozen || a.Paused {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `INSERT INTO discord_link_bonuses(account_id,subject_hash) VALUES ($1,$2) ON CONFLICT DO NOTHING`, acct, subject)
+		if err != nil || tag.RowsAffected() == 0 {
+			return err
+		}
+		_, err = credit(ctx, tx, acct, 5, "earn", "discord_link", "", "discord_link:"+acct, "")
+		return err
+	})
+}

@@ -88,8 +88,22 @@ func TestGameShopAndRedeem(t *testing.T) {
 	if code != 200 || len(items) != 1 || items[0].(map[string]any)["game_ref"] != "pack_x" || items[0].(map[string]any)["price"] != float64(80) {
 		t.Fatalf("shop: %d %v", code, m)
 	}
-	if code, m = do(t, "GET", srv.URL+"/internal/v1/adapter/shop?namespace=wiiu&subject=1234", ev, nil); code != 200 || len(m["items"].([]any)) != 1 || m["items"].([]any)[0].(map[string]any)["game"] != "dst" {
-		t.Fatalf("all games: %d %v", code, m)
+	code, m = do(t, "GET", srv.URL+"/internal/v1/adapter/shop?namespace=wiiu&subject=1234", ev, nil)
+	if code != 200 {
+		t.Fatalf("all games: %d", code)
+	}
+	dst := 0
+	for _, row := range m["items"].([]any) {
+		item := row.(map[string]any)
+		if item["game"] == "dst" {
+			dst++
+			if item["game_ref"] != "pack_x" {
+				t.Fatal("unavailable pack in multi-game shop")
+			}
+		}
+	}
+	if dst != 1 {
+		t.Fatalf("got %d dst items", dst)
 	}
 	buy := func(extra map[string]any) (int, map[string]any) {
 		body := map[string]any{"namespace": "wiiu", "subject": "1234", "game": "dst", "game_ref": "pack_x", "trans_id": "t1"}

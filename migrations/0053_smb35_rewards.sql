@@ -1,8 +1,7 @@
 -- Super Mario Bros. 35 (Switch v1.0.2, 0100277011F1A000) OpenPak Rewards
 -- metrics, missions, profile badges, and profile titles (openpak/prds#671).
 -- Follows 0052_super_mario_maker_2_rewards.sql (sort 3310..3329), using sort 3330..3337.
--- Note: game_sessions.super-mario-bros-35, royale-first-smb35 (badge-first-royale-smb35),
--- and leaderboard_new_best.super-mario-bros-35 already exist from earlier migrations.
+-- Some existing catalogues include royale-first-smb35. Fresh installs have no such prerequisite.
 
 INSERT INTO metrics (id, family, title, mode, daily_cap, max_delta, require_friend, points_per_unit) VALUES
  ('smb35_matches_completed', 'smb35_matches_completed', 'Super Mario Bros. 35 online battles completed', 'distinct', 60, 1, false, 0),
@@ -23,7 +22,7 @@ INSERT INTO items (id, kind, name, description, price, platforms, limit_per_acco
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO missions (id, title, description, kind, metric, target, requires, reward_points, reward_item, sort, active, auto_claim) VALUES
- ('smb35-matches-5', '35-Player Contender: 5', 'Finish 5 online battles in Super Mario Bros. 35.', 'series', 'smb35_matches_completed', 5, 'royale-first-smb35', 10, NULL, 3330, true, true),
+ ('smb35-matches-5', '35-Player Contender: 5', 'Finish 5 online battles in Super Mario Bros. 35.', 'series', 'smb35_matches_completed', 5, (SELECT id FROM missions WHERE id='royale-first-smb35'), 10, NULL, 3330, true, true),
  ('smb35-matches-25', '35-Player Veteran: 25', 'Finish 25 online battles in Super Mario Bros. 35.', 'series', 'smb35_matches_completed', 25, 'smb35-matches-5', 25, NULL, 3331, true, true),
  ('smb35-top5-5', 'Final Five: 5', 'Finish in the top 5 in 5 online battles in Super Mario Bros. 35.', 'series', 'smb35_top5_finishes', 5, NULL, 15, NULL, 3332, true, true),
  ('smb35-first-win', 'Flagpole Victor', 'Win an online battle in Super Mario Bros. 35.', 'once', 'smb35_wins', 1, NULL, 15, 'badge-smb35-winner', 3333, true, true),

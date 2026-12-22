@@ -306,7 +306,7 @@ func (s *Store) SetFrozen(ctx context.Context, acct string, frozen bool, actor s
 	})
 }
 
-var purgeTables = []string{"accounts", "ledger", "play_cursor", "history_days", "daily_earn", "activity", "titles_credited", "mission_progress", "metric_counts", "metric_daily", "metric_keys", "events", "redemptions", "equipped", "game_equipped", "game_rev", "game_outbox", "flags"}
+var purgeTables = []string{"discord_link_bonuses", "accounts", "ledger", "play_cursor", "history_days", "daily_earn", "activity", "titles_credited", "mission_progress", "metric_counts", "metric_daily", "metric_keys", "events", "redemptions", "equipped", "game_equipped", "game_rev", "game_outbox", "flags"}
 
 // Purge erases everything held about an account: the user's own DELETE /v1/me and the core's
 // account_deleted event. The audit trail keeps only the admin actions, which name the id.

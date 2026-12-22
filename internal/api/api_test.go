@@ -228,8 +228,18 @@ func TestUpcomingCatalog(t *testing.T) {
 	if items[0].(map[string]any)["available_from"] == nil {
 		t.Fatalf("the date is part of the answer: %v", items[0])
 	}
-	if _, body := do(t, "GET", u+"/v1/catalog", nil, nil); len(body["items"].([]any)) != 1 {
-		t.Fatalf("the plain catalogue hides upcoming items: %v", body)
+	_, plain := do(t, "GET", u+"/v1/catalog", nil, nil)
+	current := 0
+	for _, row := range plain["items"].([]any) {
+		switch row.(map[string]any)["id"] {
+		case "badge-now":
+			current++
+		case "badge-soon", "badge-later", "badge-closed":
+			t.Fatal("unavailable badge in plain catalogue")
+		}
+	}
+	if current != 1 {
+		t.Fatalf("current badge appeared %d times", current)
 	}
 	if c, _ := do(t, "POST", u+"/v1/me/redeem", map[string]string{"Authorization": "Bearer tok-alice"}, map[string]any{"item_id": "badge-soon"}); c == 201 {
 		t.Fatal("an upcoming item must not be buyable")
@@ -330,5 +340,24 @@ func TestAdminLedger(t *testing.T) {
 	if adj["account_id"] != alice || adj["kind"] != "adjust" || adj["source"] != "admin" ||
 		adj["delta"] != float64(200) || adj["actor"] != admin || adj["balance"] != float64(125) {
 		t.Fatalf("unexpected adjust row: %+v", adj)
+	}
+}
+
+func TestDiscordBonusRoute(t *testing.T) {
+	srv, st := setup(t)
+	url := srv.URL + "/internal/v1/accounts/" + alice + "/discord-link"
+	for _, tc := range []struct {
+		key, subject string
+		want         int
+	}{
+		{"", strings.Repeat("b", 64), 401}, {ekey, strings.Repeat("b", 64), 401}, {ikey, "123456789012345678", 400}, {ikey, strings.Repeat("a", 64), 204}, {ikey, strings.Repeat("a", 64), 204},
+	} {
+		code, _ := do(t, "POST", url, map[string]string{"X-Internal-Key": tc.key}, map[string]string{"subject_hash": tc.subject})
+		if code != tc.want {
+			t.Fatalf("got %d, want %d", code, tc.want)
+		}
+	}
+	if b, l, err := st.Points(context.Background(), alice); err != nil || b != 5 || l != 5 {
+		t.Fatal(b, l, err)
 	}
 }

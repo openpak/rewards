@@ -92,6 +92,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc(p, s.keyed(s.InternalKey, "X-Internal-Key", false, h))
 	}
 	i("GET /internal/v1/accounts/{id}/showcase", s.showcase)
+	i("POST /internal/v1/accounts/{id}/discord-link", s.discordLink)
 	i("GET /internal/v1/adapter/entitlements", s.entitlements)
 	i("GET /internal/v1/compatibility/switch", s.switchCompatibility)
 	i("GET /internal/v1/adapter/items/{id}/asset", s.adapterAsset)
@@ -792,4 +793,25 @@ func (s *Server) switchCompatibility(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out(w, 200, map[string]any{"games": games})
+}
+
+var discordSubject = regexp.MustCompile("^[0-9a-f]{64}$")
+
+func (s *Server) discordLink(w http.ResponseWriter, r *http.Request) {
+	acct := strings.ToLower(r.PathValue("id"))
+	var in struct {
+		Subject string `json:"subject_hash"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if !idRe.MatchString(acct) || !discordSubject.MatchString(in.Subject) {
+		msg(w, 400, "invalid account or subject")
+		return
+	}
+	if err := s.Store.DiscordLink(r.Context(), acct, in.Subject); err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
